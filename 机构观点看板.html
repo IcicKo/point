@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大机构观点追踪看板</title>
+<style>
+  :root{
+    --low:#4f7a3a;--mlow:#c8dcb2;--neutral:#d9d9d9;--mhigh:#f3cdb1;--high:#bf5a2b;--na:#fbfbf7;
+    --ink:#1f2430;--muted:#6b7280;--line:#e2e6ec;--buy:#1d4ed8;--sell:#9333ea;--todo:#eef0f3;
+    --bg:#f5f6f8;--surface:#fff;--soft:#eef2f7;--ok:#047857;--warn:#b45309;--danger:#b91c1c;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,Roboto,sans-serif;
+    color:var(--ink);background:var(--bg);}
+  .wrap{max-width:1180px;margin:0 auto;padding:24px 18px 34px;}
+  .topbar{margin-bottom:14px;}
+  h1{font-size:22px;margin:0 0 5px;letter-spacing:0;}
+  .sub{color:var(--muted);font-size:12.5px;line-height:1.6;}
+  /* color scale bar */
+  .scalewrap{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:14px;font-size:12px;}
+  .scalewrap .lab{background:#fff;font-weight:700;padding:9px 14px;display:flex;align-items:center;white-space:nowrap;border-right:1px solid var(--line);}
+  .scalewrap .seg{flex:1;text-align:center;padding:9px 4px;line-height:1.3;}
+  .seg.low{background:var(--low);color:#fff;}.seg.mlow{background:var(--mlow);}
+  .seg.neutral{background:var(--neutral);}.seg.mhigh{background:var(--mhigh);}
+  .seg.high{background:var(--high);color:#fff;}.seg.na{background:var(--na);color:#9aa0aa;}
+  .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;}
+  .tab,.filter{cursor:pointer;border:1px solid var(--line);background:#fff;padding:7px 15px;border-radius:8px;font-size:13px;color:var(--ink);}
+  .tab.active{background:var(--ink);color:#fff;border-color:var(--ink);}
+  .sep{width:1px;height:22px;background:var(--line);margin:0 5px;}
+  .filter.active{background:#eef2ff;border-color:var(--buy);color:var(--buy);font-weight:600;}
+  .search{margin-left:auto;min-width:210px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);}
+  #board{overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff;}
+  table{border-collapse:separate;border-spacing:0;width:100%;min-width:860px;font-size:12px;background:#fff;}
+  th,td{border:1px solid #fff;padding:7px 8px;vertical-align:middle;text-align:center;}
+  thead th{background:#23272e;color:#fff;font-weight:600;font-size:12px;white-space:nowrap;position:sticky;top:0;z-index:2;}
+  .firmcell{background:#f4f4f2;text-align:left;font-weight:600;min-width:136px;white-space:nowrap;position:sticky;left:0;z-index:1;}
+  thead .firmcell{z-index:3;}
+  .mono{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;
+    font-size:10px;font-weight:800;color:#fff;margin-right:6px;vertical-align:middle;letter-spacing:0;line-height:1;}
+  .badge{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:10px;margin-left:3px;vertical-align:middle;color:#fff;}
+  .badge.buy{background:var(--buy);}.badge.sell{background:var(--sell);}
+  .tag{display:inline-block;font-size:9px;font-weight:800;border-radius:4px;padding:0 4px;margin-left:3px;vertical-align:middle;}
+  .tag.up{background:#16a34a;color:#fff;}.tag.dn{background:#dc2626;color:#fff;}.tag.pt{background:#fff;color:#374151;border:1px solid #9ca3af;}
+  td.cell{cursor:pointer;line-height:1.3;font-size:11.5px;transition:filter .12s;}
+  td.cell:hover{filter:brightness(.93);outline:2px solid rgba(31,36,48,.5);outline-offset:-2px;}
+  td.low{background:var(--low);color:#fff;}td.mlow{background:var(--mlow);}td.neutral{background:var(--neutral);}
+  td.mhigh{background:var(--mhigh);}td.high{background:var(--high);color:#fff;}
+  td.na{background:var(--na);color:#9aa0aa;font-style:italic;cursor:default;}
+  td.todo{background:var(--todo);color:#aeb4be;font-style:italic;cursor:default;font-size:11px;}
+  td.na:hover,td.todo:hover{filter:none;outline:none;}
+  .reflevel td{background:#fbf3dd;color:#1f2430;font-weight:700;font-size:11.5px;}
+  .reflevel td:first-child{background:#f3e7c4;}
+  .tick{font-size:9px;font-weight:700;color:#8a6d1f;opacity:.8;}
+  .databar{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;margin-bottom:12px;font-size:12px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;}
+  .market-pill{display:inline-flex;align-items:center;justify-content:center;min-width:80px;border-radius:16px;padding:4px 10px;background:var(--soft);color:#42505f;font-weight:700;}
+  .market-pill.ok{background:#ecfdf5;color:var(--ok);}
+  .market-pill.warn{background:#fff7ed;color:var(--warn);}
+  .market-pill.danger{background:#fef2f2;color:var(--danger);}
+  .databar button{padding:6px 13px;border:none;border-radius:6px;background:var(--buy);color:#fff;cursor:pointer;font-size:12px;}
+  .databar button:disabled{background:#9aa3af;cursor:default;}
+  #barmsg{color:var(--muted);}
+  .fwd td{background:#eef3f8;font-size:11px;color:#42505f;}
+  .fwd td:first-child{background:#e1e9f1;font-weight:600;}
+  tr.hidden{display:none;}
+  .empty{padding:22px;text-align:center;color:var(--muted);font-size:13px;}
+  .note{margin-top:12px;font-size:11.5px;color:var(--muted);line-height:1.6;}
+  /* modal */
+  .overlay{position:fixed;inset:0;background:rgba(15,18,24,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:20px;}
+  .overlay.show{display:flex;}
+  .modal{background:#fff;border-radius:8px;max-width:680px;width:100%;max-height:92vh;overflow:auto;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.25);}
+  .modal h3{margin:0 0 2px;font-size:16px;}
+  .modal .msub{font-size:12px;color:var(--muted);margin-bottom:16px;}
+  .changehero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;border-radius:8px;padding:12px 14px;margin-bottom:14px;border:1px solid var(--line);background:#f7f8fa;}
+  .changehero .k{font-size:11px;color:var(--muted);font-weight:700;margin-bottom:2px;}
+  .changehero .v{font-size:19px;font-weight:800;line-height:1.25;}
+  .changehero .levels{display:flex;gap:8px;align-items:center;white-space:nowrap;font-size:13px;}
+  .changehero .lvl{padding:5px 9px;border-radius:7px;font-weight:700;}
+  .changehero.up{background:#f0fdf4;border-color:#bbf7d0}.changehero.up .v{color:#047857}
+  .changehero.down{background:#fef2f2;border-color:#fecaca}.changehero.down .v{color:#b91c1c}
+  .changehero.point{background:#fffbeb;border-color:#fde68a}.changehero.point .v{color:#92400e}
+  .changehero.flat{background:#f8fafc;border-color:#dbe3ef}.changehero.flat .v{color:#334155}
+  .tl{display:grid;grid-template-columns:minmax(0,1fr) 46px minmax(0,1fr);align-items:end;min-height:88px;border-bottom:1px solid var(--line);padding:0 8px 8px;margin-bottom:6px;}
+  .tl.single{display:flex;justify-content:center;min-height:76px;}
+  .tlnode{display:flex;flex-direction:column;align-items:center;gap:5px;}
+  .tlconn{height:2px;background:var(--line);margin-bottom:19px;}
+  .tl.up .tlconn{background:#16a34a}.tl.down .tlconn{background:#dc2626}.tl.point .tlconn{background:#d97706}
+  .tldot{width:15px;height:15px;border-radius:50%;box-shadow:0 0 0 1px #9ca3af;}
+  .tllab{font-size:10px;color:var(--muted);}
+  .ratebig{display:inline-block;padding:4px 12px;border-radius:8px;font-weight:700;font-size:13px;margin:6px 0;}
+  .full{font-size:13px;line-height:1.6;background:#f7f8fa;border:1px solid var(--line);border-radius:8px;padding:11px 13px;margin-top:10px;}
+  .full b{color:var(--ink);}
+  .tracktable{width:100%;min-width:0;border-collapse:collapse;border-radius:8px;overflow:hidden;margin-top:10px;font-size:12px;background:#fff;}
+  .tracktable th,.tracktable td{border:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top;}
+  .tracktable th{background:#f3f4f6;color:var(--ink);font-weight:700;}
+  .tracktable td:first-child{white-space:nowrap;color:var(--muted);font-weight:700;}
+  .chartcard{margin-top:10px;border:1px solid var(--line);border-radius:8px;background:#fff;overflow:hidden;}
+  .charthead{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line);background:#f8fafc;}
+  .charthead b{font-size:13px}.charthead span{font-size:11px;color:var(--muted);}
+  .chartbody{padding:10px 12px;}
+  .chartmeta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;font-size:11px;color:var(--muted);}
+  .chartmeta b{color:var(--ink);}
+  .chartsvg{width:100%;height:auto;display:block;}
+  .chartnote{font-size:11px;color:var(--muted);line-height:1.45;margin-top:8px;}
+  .loading{font-size:12px;color:var(--muted);padding:34px 8px;text-align:center;background:#f8fafc;border-radius:7px;}
+  .sources{margin-top:10px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:10px 12px;font-size:12px;line-height:1.6;}
+  .sources b{display:block;margin-bottom:4px;}
+  .sources a{color:var(--buy);text-decoration:none;font-weight:600;}
+  .sources span{color:var(--muted);}
+  .closebtn{margin-top:16px;width:100%;padding:9px;border:none;border-radius:8px;background:var(--ink);color:#fff;font-size:13px;cursor:pointer;}
+  @media(max-width:780px){
+    .wrap{padding:18px 12px 28px;}
+    .scalewrap{overflow:auto;}
+    .scalewrap .seg{min-width:110px;}
+    .search{margin-left:0;flex:1 1 100%;min-width:0;}
+    .databar{grid-template-columns:1fr;align-items:stretch;}
+    #barmsg{text-align:left;justify-self:start;}
+    .changehero{grid-template-columns:1fr}.changehero .levels{white-space:normal}
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="topbar">
+    <h1>大机构观点追踪看板</h1>
+    <div class="sub">买方(资管/财富 CIO)与卖方(投行研究)合并视图 · 观点快照:2026-06-01 · 月度追踪评级变化</div>
+  </header>
+
+  <div class="scalewrap">
+    <div class="lab">观点色阶</div>
+    <div class="seg low">低配/悲观</div>
+    <div class="seg mlow">轻度低配/相对悲观</div>
+    <div class="seg neutral">标准配置/中性观点</div>
+    <div class="seg mhigh">轻度高配/谨慎乐观</div>
+    <div class="seg high">高配/乐观</div>
+    <div class="seg na">无预测</div>
+  </div>
+
+  <div class="controls">
+    <button class="tab active" data-view="eq">股票市场</button>
+    <button class="tab" data-view="ficc">FICC 市场</button>
+    <span class="sep"></span>
+    <button class="filter active" data-side="all">全部</button>
+    <button class="filter" data-side="buy">仅买方</button>
+    <button class="filter" data-side="sell">仅卖方</button>
+    <input class="search" id="searchin" placeholder="搜索机构或观点" autocomplete="off">
+  </div>
+
+  <div class="databar">
+    <span class="market-pill" id="cacheState">行情</span>
+    <span id="barmsg">行情会按本地日期每日自动更新一次。</span>
+    <button id="refreshbtn">刷新行情</button>
+  </div>
+
+  <div id="board"></div>
+  <div class="note" id="note"></div>
+
+  <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
+</main>
+
+<script>
+const RL={low:"低配/悲观",mlow:"轻度低配",neutral:"中性",mhigh:"轻度高配",high:"高配/乐观",na:"无预测",todo:"待补"};
+const M={  // monogram: [缩写, 颜色]
+ "美林美银":["美银","#e31837"],"高盛":["GS","#1c2c5b"],"瑞银":["瑞银","#e60000"],
+ "摩根士丹利":["大摩","#00482b"],"德意志":["德银","#0018a8"],"摩根大通":["摩通","#6b4423"],
+ "麦格理":["麦格","#2f3640"],"巴克莱":["巴克","#00a3e0"],"星展":["星展","#ed1c24"],
+ "汇丰":["汇丰","#db0011"],"渣打":["渣打","#0473ea"],"贝莱德":["贝","#111827"]
+};
+// cell = [rating, 浓缩摘要, 完整观点]
+const TODO=["todo","待补","该口径暂无数据,后续月度更新补入"];
+const DATA={
+ eq:{cols:["美股","欧股","新兴/亚洲","中国市场","日本市场"],
+  syms:["SPY","FEZ","EEM","MCHI","EWJ"],
+  refLabel:"上一交易日(待更新)",ref:["—","—","—","—","—"],
+  rows:[
+   {f:"美林美银",side:"sell",c:[["mhigh","牛市延续","2026年牛市将持续,乐观"],["neutral","中性","中性"],["neutral","中性","中性"],["mlow","轻微低配","轻微低配,受经济放缓和消费需求影响"],["na","无预测","无预测"]]},
+   {f:"高盛",side:"sell",c:[["high","标普7600 +12%","标普500涨12%至7600"],["neutral","STOXX600 +6%","STOXX600涨6%至615"],["high","MSCI新兴 +13%","MSCI新兴涨13%至1565"],["mhigh","中性偏乐观","中性偏乐观"],["neutral","TOPIX +8%","TOPIX涨8%至3600"]]},
+   {f:"高盛",side:"buy",c:[TODO,TODO,TODO,TODO,TODO]},
+   {f:"瑞银",side:"buy",c:[["high","标普7700","标普500达到7,700点"],["neutral","STOXX50 +8%","STOXX50涨8%至6200"],["neutral","资本流入","美元走软吸引资本流入"],["high","MSCI中国 +12%","MSCI中国涨12%到102"],["neutral","东证 +5%","东证指数涨5%到3600"]]},
+   {f:"瑞银",side:"sell",c:[TODO,TODO,TODO,TODO,TODO]},
+   {f:"摩根士丹利",side:"sell",c:[["high","高配","高配"],["neutral","中性","中性"],["neutral","中性","中性"],["neutral","维持稳定","维持稳定,受益于政策支持"],["neutral","中性","中性"]]},
+   {f:"摩根士丹利",side:"buy",c:[TODO,TODO,TODO,TODO,TODO]},
+   {f:"德意志",side:"sell",c:[["high","标普7500","标普500达到7,500点"],["neutral","STOXX50 5950","STOXX50到5950点"],["neutral","MSCI新兴 1480","MSCI新兴到1480"],["neutral","亚太除日 970","明晟亚洲除日本指数到970"],["neutral","MSCI日本 2200","MSCI日本(日元)到2200"]]},
+   {f:"摩根大通",side:"buy",c:[["mhigh","大盘跑赢,乐观","大公司将继续跑赢规模小公司,乐观"],["mhigh","乐观,安全开支","乐观,安全开支带动盈利"],["neutral","利好资源国","中美竞争利好新兴资源类国家和转口贸易"],["neutral","中性,战术机会","中性:情绪波动快于基本面,带来战术机会"],["mhigh","差异化机会","日本提供了差异化的投资机会,乐观"]]},
+   {f:"摩根大通",side:"sell",c:[TODO,TODO,TODO,TODO,TODO]},
+   {f:"麦格理",side:"sell",c:[["mlow","相对低配","相对低配"],["mhigh","增持,估值优","增持:估值更具吸引力、盈利前景稳健"],["low","低配","低配"],["mhigh","增持,经济韧性","增持:经济韧性+对冲美国科技股过热"],["mhigh","增持,财政+汇率","增持:财政刺激与汇率对出口的支撑"]]},
+   {f:"巴克莱",side:"sell",c:[["neutral","估值集中度极端","美股的估值和集中度都已达到极端水平"],["mhigh","盈利改善可买","盈利改善、估值具吸引力,跌下来可买"],["neutral","估值低廉","股市仍估值低廉"],["mhigh","值得投资","第二大经济体值得投资,政策支持AI供应链、再平衡"],["na","无预测","无预测"]]},
+   {f:"星展",side:"buy",c:[["mhigh","结构性看好","偏乐观/结构性看好"],["mhigh","盈利增强","盈利预期增强,具备继续上涨的基础"],["mhigh","估值折价","偏乐观,估值折价+美联储转向"],["mhigh","谨慎乐观","谨慎乐观:充裕的流动性、相对吸引估值"],["mhigh","中性偏乐","中性偏乐观:政策与汇率/盈利修复驱动"]]},
+   {f:"汇丰",side:"buy",c:[["high","超配","维持对美国股票的超配立场"],["neutral","中性","采取中性立场"],["mhigh","亚洲引擎","亚洲增长引擎,货币财政双宽松"],["mhigh","加大配置","加大对中国市场的配置力度"],["mhigh","增持,治理改革","增持:组合分散+治理改革+财政宽松"]]},
+   {f:"渣打",side:"buy",c:[["high","超配","超配"],["mlow","低配","低配:美国贸易压力、估值过高、增长乏力"],["high","高配","高配"],["high","政策支撑,高配","政策支撑,高配"],["mlow","低配","低配:日元走强+中日摩擦+盈利前景偏弱"]]},
+   {f:"贝莱德",side:"buy",c:[["mhigh","AI驱动,顺风","AI主题驱动盈利;宏观背景偏顺风"],["neutral","精选,中立","精选策略(中立):欧洲国防科技领域的机遇"],["neutral","中立,重构机会","中立,转型和供应链重构机会"],["neutral","中立","中立:中美贸易关系趋稳,但地产压力与老龄化约束宏观"],["mhigh","看好","看好:强名义GDP、企业capex、治理改革"]]}
+  ]},
+ ficc:{cols:["10年美债","欧元","人民币","日元","原油","黄金","加密货币"],
+  syms:["US10Y","EUR/USD","USD/CNY","USD/JPY","WTI","XAU/USD","BTC/USD"],
+  refLabel:"上一交易日(待更新)",ref:["4.18%","1.175","7.043","155.22","60.36","4334.3","86,265"],
+  rows:[
+   {f:"美林美银",side:"sell",c:[["neutral","4.0-4.25%","4.00%–4.25%,略微低配"],["neutral","中性","中性,2025年已弥补低估"],["mhigh","看好","看好,在购买力平价上仍严重低估"],["mhigh","看好","看好,在购买力平价上仍严重低估"],["mlow","供应拖累","不断增长的石油供应拖累油价"],["high","$5000","宽松货币政策支撑:5000美元"],["na","无预测","无预测"]]},
+   {f:"高盛",side:"sell",c:[["neutral","4.2% 中性","4.2% 中性"],["mhigh","1.25","1.25"],["mhigh","6.85","6.85,贸易顺差压力"],["neutral","154 中性","154 中性"],["low","$54 悲观","54 悲观"],["high","$4900 乐观","4900 乐观"],["na","无预测","无预测"]]},
+   {f:"高盛",side:"buy",c:[TODO,TODO,TODO,TODO,TODO,TODO,TODO]},
+   {f:"瑞银",side:"buy",c:[["high","3.75%","3.75%"],["neutral","1.2 中性","1.2 中性"],["mhigh","走强至6.9","对美元走强至6.9"],["mhigh","回升至146","对美元逐步回升至146"],["high","涨至67","显著上涨至67"],["mhigh","涨至4300","进一步上涨至4300"],["mhigh","少量配置","少量配置"]]},
+   {f:"瑞银",side:"sell",c:[TODO,TODO,TODO,TODO,TODO,TODO,TODO]},
+   {f:"摩根士丹利",side:"sell",c:[["neutral","4.05","4.05"],["neutral","1.16","1.16"],["neutral","7.05","7.05"],["mhigh","147","147"],["mlow","偏软到60","偏软到60"],["mhigh","4500","到4500"],["na","无预测","无预测"]]},
+   {f:"摩根士丹利",side:"buy",c:[TODO,TODO,TODO,TODO,TODO,TODO,TODO]},
+   {f:"德意志",side:"sell",c:[["neutral","4.15","4.15"],["neutral","1.15","1.15"],["neutral","7.15","7.15"],["mhigh","145","145"],["mlow","跌至60","跌至60"],["mhigh","4500","到4500"],["na","无预测","无预测"]]},
+   {f:"摩根大通",side:"buy",c:[["mhigh","乐观","乐观"],["neutral","货币多元化","实现货币敞口的多元化"],["neutral","货币多元化","实现货币敞口的多元化"],["neutral","货币多元化","实现货币敞口的多元化"],["neutral","对冲地缘","能源商品可对冲地缘风险"],["mhigh","央行买金支撑","美元武器化→央行买金→形成支撑"],["mhigh","市值扩张","市值扩张与更友好的监管环境"]]},
+   {f:"摩根大通",side:"sell",c:[TODO,TODO,TODO,TODO,TODO,TODO,TODO]},
+   {f:"麦格理",side:"sell",c:[["mlow","4.50%","4.50%"],["na","无预测","无预测"],["na","无预测","无预测"],["na","无预测","无预测"],["mlow","均价56.63","WTI 2026年均价56.63/桶"],["neutral","均价4225","2026年均价4,225美元"],["na","无预测","无预测"]]},
+   {f:"巴克莱",side:"sell",c:[["mhigh","偏乐观","债券前景总体仍偏乐观"],["neutral","1.13","1.13"],["na","无预测","无预测"],["na","无预测","无预测"],["neutral","非优先配置","不作为优先配置"],["neutral","多元化工具","美元多元化工具"],["neutral","难成多元化收益","日渐成熟但无法成为多元化收益"]]},
+   {f:"星展",side:"buy",c:[["neutral","4.20%","4.20%"],["neutral","1.2","1.2"],["neutral","7.02","7.02"],["mhigh","142","142"],["mhigh","62-67","62-67美元"],["mhigh","降息+去美元化","降息+去美元化带来顺风"],["mhigh","流动性顺风","“流动性改善”带来顺风"]]},
+   {f:"汇丰",side:"buy",c:[["na","无预测","无预测"],["na","无预测","无预测"],["na","无预测","无预测"],["mhigh","142","142"],["na","无预测","无预测"],["mhigh","央行需求+贬值","央行需求+美元贬值+资金流入"],["na","无预测","无预测"]]},
+   {f:"渣打",side:"buy",c:[["mhigh","3.75-4.0%","3.75-4.00%"],["neutral","1.2","1.2"],["neutral","7.0","7.0"],["neutral","147","147"],["neutral","60","60"],["mhigh","4800","4800"],["high","BTC $150k","BTC: $150,000"]]},
+   {f:"贝莱德",side:"buy",c:[["mlow","减持长债","战术上减持长期美国国债"],["neutral","中立","中立"],["mhigh","看好EM货币","美元走弱推高稳健财政EM国家货币"],["mhigh","乐观","乐观"],["na","无预测","无预测"],["mhigh","看好","看好"],["mhigh","融入主流支付","稳定币日益融入主流支付系统"]]}
+  ],
+  fwdLabel:"市场远期价格",fwd:["无数据","1.1928","6.91","152","57.66","4533","BTC:92,685"]}
+};
+
+function setCell(view,firm,side,asset,nextCell){
+  const d=DATA[view],ri=d.rows.findIndex(row=>row.f===firm&&row.side===side),ci=d.cols.indexOf(asset);
+  if(ri>=0&&ci>=0)d.rows[ri].c[ci]=nextCell;
+}
+const BASE_SNAPSHOT="2025-12-15";
+const BASE_DATA=JSON.parse(JSON.stringify(DATA));
+function applyLatestSnapshot(){
+  setCell("eq","美林美银","sell","美股",["mhigh","标普7100,盈利+","BofA Global Research 2026更新: 标普500年末目标7,100; EPS预计+14%, AI与资本开支仍支撑,但指数涨幅较温和。","point"]);
+  setCell("eq","美林美银","sell","新兴/亚洲",["mhigh","美元弱,EM顺风","BofA Global Research: 美元走弱、利率下降与低油价为新兴市场提供顺风。","up"]);
+  setCell("eq","美林美银","sell","中国市场",["mhigh","GDP 4.7%,上修","BofA Global Research: 中国2026年GDP预期上修至4.7%, 贸易与刺激政策改善, 风险偏上行。","up"]);
+  setCell("ficc","美林美银","sell","10年美债",["neutral","4.0-4.25%","BofA Global Research: 10年美债2026年底4.0%-4.25%, 风险偏下行。"]);
+  setCell("ficc","美林美银","sell","原油",["mlow","低油价顺风","BofA Global Research: 低油价被列为新兴市场顺风之一, 油价口径维持偏弱。"]);
+
+  setCell("eq","高盛","sell","美股",["mhigh","标普7600","Goldman Sachs Research 2026更新: 标普500年末目标7,600, 仍看好盈利驱动但回报较2025放缓。","point"]);
+  setCell("eq","高盛","sell","欧股",["mhigh","欧元区改善","Goldman Sachs Research: 预计欧元区2026好于2025, 但结构性阻力仍在。","up"]);
+  setCell("eq","高盛","sell","日本市场",["mhigh","基本面稳健","Goldman Sachs Research: 日本经济2026预计稳健增长, 国内需求支撑。","up"]);
+  setCell("ficc","高盛","sell","欧元",["mhigh","美元下行","Goldman Sachs Research: 2026美元下行压力延续, 非美元货币受益。"]);
+  setCell("ficc","高盛","sell","人民币",["mhigh","美元弱支撑","Goldman Sachs Research: 美元下行叠加贸易顺差, 人民币偏强。"]);
+
+  setCell("eq","瑞银","buy","美股",["high","标普7900","UBS CIO 5月更新: 美股仍有中期上行空间, 标普500年末目标7,900, EPS增长支撑。","point"]);
+  setCell("eq","瑞银","buy","欧股",["mhigh","精选欧洲","UBS CIO: 市场领导力有望扩散, 欧洲医疗、IT、工业和可选消费存在机会。","up"]);
+  setCell("eq","瑞银","buy","新兴/亚洲",["mhigh","EM与亚洲机会","UBS CIO: 建议在日本、中国及更广泛新兴市场中提升地域分散。","up"]);
+  setCell("eq","瑞银","buy","中国市场",["mhigh","中国科技机会","UBS CIO: 中国科技与中国股票被列入偏好的地域与主题分散方向。","down"]);
+  setCell("eq","瑞银","buy","日本市场",["mhigh","日本机会","UBS CIO: 日本被列为偏好的股票市场之一, 用于分散美股集中度。","up"]);
+  setCell("ficc","瑞银","buy","10年美债",["mhigh","中短债有吸引力","UBS CIO: 短中久期优质债券风险回报具吸引力, 可平滑组合波动。","down"]);
+  setCell("ficc","瑞银","buy","原油",["neutral","油价风险可控","UBS CIO: 油价仍是宏观风险, 但基准情形下可控制在不触发增长冲击的范围。","down"]);
+  setCell("ficc","瑞银","buy","黄金",["mhigh","黄金/商品对冲","UBS CIO: 黄金和广义商品可作为通胀与地缘风险对冲。"]);
+
+  setCell("eq","摩根士丹利","sell","美股",["high","标普8300(中期)","Morgan Stanley 2026中期展望: 偏好股票和美国资产, 标普500中期目标8,300, 盈利增长支撑。","point"]);
+  setCell("eq","摩根士丹利","sell","欧股",["mlow","欧洲顺风较弱","Morgan Stanley Research: 欧洲增长温和且结构性挑战仍在, 相对美股缺少同等顺风。","down"]);
+  setCell("eq","摩根士丹利","sell","新兴/亚洲",["neutral","不及美股顺风","Morgan Stanley Research: 新兴市场缺少推动美股的同等政策与盈利顺风。"]);
+  setCell("eq","摩根士丹利","sell","中国市场",["mlow","慢再通胀拖累","Morgan Stanley Research: 中国股票受慢再通胀进展拖累。","down"]);
+  setCell("eq","摩根士丹利","sell","日本市场",["mhigh","改革支撑","Morgan Stanley Research: 日本股市受财政与监管改革、国内资金流入支持。","up"]);
+  setCell("ficc","摩根士丹利","sell","10年美债",["neutral","年末略高4%","Morgan Stanley Research: 美债收益率上半年随降息下行, 年末回到略高于4%。"]);
+  setCell("ficc","摩根士丹利","sell","黄金",["high","仍强势","Morgan Stanley Research: 金价在2026年预计保持强势。","up"]);
+
+  setCell("eq","德意志","sell","美股",["high","股市仍向上","Deutsche Bank/Private Bank 2026更新: 股票虽有回撤但仍有上行路径, 盈利前景支持。"]);
+  setCell("eq","德意志","sell","欧股",["mhigh","德国财政支撑","Deutsche Bank: 欧元区受德国财政刺激支持, 增长接近潜在水平。","up"]);
+  setCell("eq","德意志","sell","中国市场",["mhigh","政策支持行业","Deutsche Bank: 中国政策将继续支持战略产业与居民部门。","up"]);
+  setCell("eq","德意志","sell","日本市场",["mhigh","亲增长政策","Deutsche Bank: 日本亲增长政策有助维持经济活动。","up"]);
+  setCell("ficc","德意志","sell","原油",["mlow","供应充裕,短冲击","Deutsche Bank: 原油基本面供应充裕, 但短期价格尖峰仍可能出现。"]);
+  setCell("ficc","德意志","sell","黄金",["high","避险价值上升","Deutsche Bank: 中东事件强化黄金配置理由。","up"]);
+
+  setCell("eq","摩根大通","buy","美股",["high","AI+盈利机会","J.P. Morgan Private Bank 2026中期展望: AI资本开支与盈利韧性继续创造股票机会。","up"]);
+  setCell("eq","摩根大通","buy","欧股",["mhigh","防务/资源亮点","J.P. Morgan Private Bank: 欧洲防务和自然资源股票已显著上涨, 仍属全球分化机会。"]);
+  setCell("eq","摩根大通","buy","新兴/亚洲",["mhigh","全球分化机会","J.P. Morgan Private Bank: 全球碎片化和AI周期下, 需扩展投资工具并寻找区域机会。","up"]);
+  setCell("ficc","摩根大通","buy","黄金",["high","黄金仍值得看","J.P. Morgan Private Bank 2026中期展望: 在股票机会之外, 仍提示投资者关注黄金。","up"]);
+
+  setCell("eq","麦格理","sell","美股",["mhigh","全球股市上行","Macquarie 2026展望: 关税冲击消退、政策转向宽松和工业生产恢复, 全球股市有望上行。","up"]);
+  setCell("eq","麦格理","sell","欧股",["mhigh","复苏带动","Macquarie 2026展望: 宏观政策刺激和全球工业恢复可支撑风险资产。"]);
+  setCell("eq","麦格理","sell","新兴/亚洲",["neutral","分化选择","Macquarie 2026展望: 商品和AI主题分化加大, 需精选暴露。","up"]);
+  setCell("ficc","麦格理","sell","黄金",["mhigh","贵金属强势但需精选","Macquarie Asset Management: 货币贬值和地缘风险推动贵金属强势, 但需管理商品暴露。","up"]);
+  setCell("ficc","麦格理","sell","原油",["mlow","供需偏弱","Macquarie Asset Management: 油价受供应过剩与消费增长疲弱拖累。"]);
+
+  setCell("eq","巴克莱","sell","美股",["high","标普7650","Barclays 2026年3月上调标普500年末目标至7,650, 看好科技盈利与经济韧性。","point"]);
+  setCell("eq","巴克莱","sell","欧股",["neutral","相对美股偏弱","Barclays公开转述: 美国名义增长与科技引擎更强, 欧股相对美股吸引力有限。","down"]);
+  setCell("eq","巴克莱","sell","中国市场",["neutral","待观察","Barclays公开转述: 主要上修集中在美股, 中国市场未见明确公开上调。","down"]);
+
+  setCell("eq","星展","buy","美股",["high","加码美科技","DBS CIO 4Q25/2026观点: 加码美国科技, AI投资支撑盈利动能。","up"]);
+  setCell("eq","星展","buy","欧股",["neutral","降至中性","DBS CIO: 为增配美国科技和亚洲除日本, 将欧洲调至中性。","down"]);
+  setCell("eq","星展","buy","新兴/亚洲",["high","亚洲除日高配","DBS CIO: 亚洲除日本估值折价且2026盈利增长预期强, 增配AxJ。","up"]);
+  setCell("eq","星展","buy","中国市场",["high","中国高配","DBS CIO: 亚洲除日本中国、印度、新加坡、印尼为高配国家。","up"]);
+  setCell("eq","星展","buy","日本市场",["mlow","日本低配","DBS CIO: 短期将日本降至低配。","down"]);
+  setCell("ficc","星展","buy","10年美债",["mlow","慎对超长债","DBS CIO: 对超长久期政府债维持谨慎, 更偏好IG信用。","down"]);
+
+  setCell("eq","汇丰","buy","美股",["high","超配美股","HSBC Private Bank Q2 2026: 维持超配全球股票, 偏好美国和亚洲。"]);
+  setCell("eq","汇丰","buy","欧股",["mhigh","AI扩散受益","HSBC Private Bank: 欧洲也受益于AI采用, 但配置偏好仍以美国和亚洲为主。","up"]);
+  setCell("eq","汇丰","buy","新兴/亚洲",["high","增配亚洲","HSBC Private Bank Q2 2026: 逐步加大亚洲配置, 估值有吸引力且创新生态活跃。","up"]);
+  setCell("eq","汇丰","buy","中国市场",["high","中国创新/估值","HSBC Private Bank: 亚洲创新与估值吸引力支撑中国相关机会。"]);
+  setCell("eq","汇丰","buy","日本市场",["mhigh","亚洲杠铃一端","HSBC Private Bank此前建议通过中国、日本、韩国获取AI与治理改革机会。"]);
+  setCell("ficc","汇丰","buy","黄金",["high","超配尾部对冲","HSBC Private Bank Q2 2026: 超配黄金作为尾部风险对冲。","up"]);
+
+  setCell("eq","渣打","buy","美股",["high","美股领涨","Standard Chartered 2026展望: 风险资产表现良好, 股市涨幅由美国和亚洲除日本领衔。"]);
+  setCell("eq","渣打","buy","新兴/亚洲",["high","亚洲除日领涨","Standard Chartered 2026展望: 亚洲除日本与美国为股市主要增长来源。"]);
+  setCell("eq","渣打","buy","日本市场",["mlow","日本低配","Standard Chartered Wealth Insights: 日本股票低配, 反映2026盈利增长温和。"]);
+  setCell("ficc","渣打","buy","原油",["neutral","WTI约60","Standard Chartered Wealth Insights: WTI 12个月约60美元/桶。"]);
+  setCell("ficc","渣打","buy","黄金",["high","黄金4800","Standard Chartered 2026展望: 预计黄金2026年触及4,800美元/盎司。"]);
+
+  setCell("eq","贝莱德","buy","美股",["high","高配美股/AI","BlackRock Investment Institute Q2 2026: 高配美股, AI资本开支继续支撑增长和盈利。","up"]);
+  setCell("eq","贝莱德","buy","新兴/亚洲",["mhigh","高配新兴精选","BlackRock Investment Institute Q2 2026: 高配新兴市场股票但保持选择性, AI受益者和商品出口国受益。","up"]);
+  setCell("eq","贝莱德","buy","中国市场",["neutral","中性,看AI自动化","BlackRock Investment Institute: 中国维持中性, 贸易关系趋稳但地产和老龄化约束仍在, 看好AI/自动化/电力板块。"]);
+  setCell("eq","贝莱德","buy","日本市场",["neutral","日本中性","BlackRock Investment Institute: 日本中性, 进口能源暴露可能侵蚀此前涨幅。","down"]);
+  setCell("ficc","贝莱德","buy","10年美债",["mlow","低配长债","BlackRock Investment Institute Q2 2026: 低配长期美债, 其传统组合缓冲作用下降。"]);
+  setCell("ficc","贝莱德","buy","黄金",["neutral","对冲效果有限","BlackRock Investment Institute: 在近期冲击中黄金也未提供有效分散, 建议寻找更特异的回报来源。","down"]);
+}
+applyLatestSnapshot();
+
+let curView="eq",curSide="all",curQuery="";
+const SNAP="2026-06-01";
+const API_KEY="7a4b3b43371a43e8a0376a4c949d2bcc";
+const STORAGE={cache:"td_market_cache_v1",chart:"td_chart_cache_v1"};
+let latestMarketCache=null;
+const SOURCE_LINKS=[
+  ["BofA Global Research","Bank of America Newsroom","https://newsroom.bankofamerica.com/content/newsroom/press-releases/2025/12/bofa-global-research-forecasts-stronger-than-expected-economic-g.html"],
+  ["Goldman Sachs Research","Goldman Sachs 2026 Outlooks","https://www.goldmansachs.com/insights/outlooks/2026-outlooks"],
+  ["UBS CIO","UBS CIO House View","https://www.ubs.com/global/en/wealthmanagement/insights/chief-investment-office/house-view/2026/weekly-key-messages.html"],
+  ["Morgan Stanley Research","Morgan Stanley 2026 Investment Outlook","https://www.morganstanley.com/insights/articles/stock-market-investment-outlook-2026"],
+  ["Morgan Stanley 2026","Morgan Stanley 2026 Investment Outlook","https://www.morganstanley.com/insights/articles/stock-market-investment-outlook-2026"],
+  ["Deutsche Bank","Deutsche Bank Perspectives 2026","https://wealth.db.com/content/dam/deutschewealth/insights/investing-insights/economic-and-market-outlook/2026/PERSPECTIVES-Annual-Outlook-2026.pdf"],
+  ["J.P. Morgan Private Bank","J.P. Morgan 2026 Mid-Year Outlook","https://privatebank.jpmorgan.com/nam/en/insights/latest-and-featured/mid-year-outlook"],
+  ["Macquarie 2026","Macquarie 2026 Global Economic and Market Outlook","https://www.macquarie.com/au/en/insights/2026-global-economic-and-market-outlook.html"],
+  ["Macquarie Asset Management","Macquarie Outlook 2026","https://www.macquarie.com/au/en/about/company/macquarie-asset-management/individual-investor/insights/outlooks/2026/equities.html"],
+  ["Barclays","Barclays markets coverage","https://www.reuters.com/markets/"],
+  ["DBS CIO","DBS CIO Insights 4Q25","https://www.dbs.com.sg/treasures/aics/investment-strategy/templatedata/article/generic/data/en/CIO/102025/CIOInsights4Q25_AxJ.xml"],
+  ["HSBC Private Bank","HSBC Private Bank Q2 2026 Outlook","https://www.privatebanking.hsbc.com/wih/investments-Insights/House-views/investment-outlook-q2-2026-changing-narratives/"],
+  ["Standard Chartered","Standard Chartered Wealth Insights","https://www.sc.com/en/personal-business-banking/wealth-insights/"],
+  ["BlackRock Investment Institute","BlackRock Investment Institute Q2 2026 Outlook","https://www.blackrock.com/corporate/insights/blackrock-investment-institute/publications/outlook"]
+];
+
+function esc(v){
+  return String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
+function todayKey(d=new Date()){
+  const m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");
+  return `${d.getFullYear()}-${m}-${day}`;
+}
+function rowSearchText(row){
+  return [row.f,row.side,...DATA[curView].cols,...row.c.flatMap(cell=>[cell[1],cell[2]])].join(" ").toLowerCase();
+}
+function rowMatches(row){
+  if(row.c.every(cell=>cell[0]==="todo"))return false;
+  if(curSide!=="all"&&row.side!==curSide)return false;
+  const q=curQuery.trim().toLowerCase();
+  return !q||rowSearchText(row).includes(q);
+}
+function renderChangeTag(cell){
+  const change=cell?.[3];
+  let tags="";
+  if(change==="up")tags+='<span class="tag up">↑</span>';
+  if(change==="down")tags+='<span class="tag dn">↓</span>';
+  if(change==="point")tags+='<span class="tag pt">△点位</span>';
+  return tags;
+}
+function ratingStyle(rating){
+  const cssVar={low:"--low",mlow:"--mlow",neutral:"--neutral",mhigh:"--mhigh",high:"--high"}[rating]||"--todo";
+  const bg=getComputedStyle(document.documentElement).getPropertyValue(cssVar)||"#eef0f3";
+  const color=(rating==="low"||rating==="high")?"#fff":"#1f2430";
+  return {bg,color};
+}
+function scoreOf(rating){
+  return {low:-2,mlow:-1,neutral:0,mhigh:1,high:2}[rating];
+}
+function changeText(prevCell,cell){
+  const prev=scoreOf(prevCell?.[0]),cur=scoreOf(cell?.[0]);
+  if(prev===undefined&&cur!==undefined)return "新增观点";
+  if(prev!==undefined&&cur===undefined)return "本期无预测";
+  if(prev===undefined&&cur===undefined)return "无评级变化";
+  const diff=cur-prev;
+  if(diff>0)return `评级上调 +${diff}`;
+  if(diff<0)return `评级下调 ${diff}`;
+  if(cell?.[3]==="point")return "评级不变,点位修正";
+  return "评级不变";
+}
+function changeInfo(prevCell,cell){
+  const prev=scoreOf(prevCell?.[0]),cur=scoreOf(cell?.[0]),txt=changeText(prevCell,cell);
+  if(prev===undefined&&cur!==undefined)return {kind:"up",text:txt};
+  if(prev!==undefined&&cur===undefined)return {kind:"down",text:txt};
+  if(prev!==undefined&&cur!==undefined&&cur>prev)return {kind:"up",text:txt};
+  if(prev!==undefined&&cur!==undefined&&cur<prev)return {kind:"down",text:txt};
+  if(cell?.[3]==="point")return {kind:"point",text:txt};
+  return {kind:"flat",text:txt};
+}
+function historyCell(view,firm,side,ci){
+  const row=BASE_DATA[view]?.rows.find(item=>item.f===firm&&item.side===side);
+  return row?.c?.[ci]||["todo","待补","该期暂无数据"];
+}
+function sourceForCell(cell){
+  const text=String(cell?.[2]||"");
+  const hit=SOURCE_LINKS.find(([key])=>text.includes(key));
+  return hit?{label:hit[1],url:hit[2]}:null;
+}
+function hasCurrentPeriod(cell){
+  return !!sourceForCell(cell)||["up","down","point"].includes(cell?.[3]);
+}
+function sourceBlock(prevCell,cell,showCurrent){
+  const prev=sourceForCell(prevCell),cur=sourceForCell(cell);
+  if(!showCurrent){
+    return `<div class="sources"><b>观点来源</b>
+      <div>${prev?`基线: <a href="${esc(prev.url)}" target="_blank" rel="noopener">${esc(prev.label)}</a>`:`基线: <span>暂未附来源链接</span>`}</div>
+    </div>`;
+  }
+  return `<div class="sources"><b>观点来源</b>
+    <div>${cur?`本期: <a href="${esc(cur.url)}" target="_blank" rel="noopener">${esc(cur.label)}</a>`:`本期: <span>暂无公开来源链接</span>`}</div>
+    <div>${prev?`上期: <a href="${esc(prev.url)}" target="_blank" rel="noopener">${esc(prev.label)}</a>`:`上期: <span>基线数据暂未附来源链接</span>`}</div>
+  </div>`;
+}
+function parseNum(v){
+  const n=parseFloat(String(v??"").replace(/,/g,"").replace(/[^0-9.-]/g,""));
+  return Number.isFinite(n)?n:null;
+}
+function parseRangeOrNumber(text,filter){
+  const cleaned=String(text||"").replace(/,/g,"");
+  const range=cleaned.match(/(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)/);
+  if(range){
+    const a=parseFloat(range[1]),b=parseFloat(range[2]),avg=(a+b)/2;
+    if(!filter||filter(avg))return {value:avg,label:`${range[1]}-${range[2]}`};
+  }
+  const nums=[...cleaned.matchAll(/\$?\b\d+(?:\.\d+)?\s*(?:k|K)?\b/g)].map(m=>{
+    const raw=m[0],base=parseFloat(raw.replace(/[^0-9.]/g,""));
+    return {raw,value:/k/i.test(raw)?base*1000:base};
+  });
+  const hit=nums.find(item=>(!filter||filter(item.value))&&item.value!==2025&&item.value!==2026);
+  return hit?{value:hit.value,label:hit.raw}:null;
+}
+function projectionTarget(asset,symbol,cell){
+  const text=`${cell?.[1]||""} ${cell?.[2]||""}`;
+  let m;
+  if(symbol==="SPX"){
+    m=text.replace(/,/g,"").match(/(?:标普|S&P\s*500|SPX)\s*([0-9]{4,5})/i);
+    if(m)return {value:parseFloat(m[1]),label:`标普${m[1]}`,note:"按标普500指数口径直接绘制,不做ETF换算"};
+  }
+  if(symbol==="XAU/USD"){
+    const hit=parseRangeOrNumber(text,v=>v>=1000&&v<=10000);
+    if(hit)return {value:hit.value,label:`黄金 ${hit.label}`,note:"黄金点位与 XAU/USD 直接比较"};
+  }
+  if(symbol==="WTI"){
+    const hit=parseRangeOrNumber(text,v=>v>=20&&v<=200);
+    if(hit)return {value:hit.value,label:`WTI ${hit.label}`,note:"原油点位与 WTI 直接比较"};
+  }
+  if(symbol==="EUR/USD"){
+    const hit=parseRangeOrNumber(text,v=>v>=0.8&&v<=1.6);
+    if(hit)return {value:hit.value,label:`EUR/USD ${hit.label}`,note:"汇率点位直接比较"};
+  }
+  if(symbol==="USD/CNY"){
+    const hit=parseRangeOrNumber(text,v=>v>=5&&v<=9);
+    if(hit)return {value:hit.value,label:`USD/CNY ${hit.label}`,note:"汇率点位直接比较"};
+  }
+  if(symbol==="USD/JPY"){
+    const hit=parseRangeOrNumber(text,v=>v>=90&&v<=190);
+    if(hit)return {value:hit.value,label:`USD/JPY ${hit.label}`,note:"汇率点位直接比较"};
+  }
+  if(symbol==="US10Y"){
+    const hit=parseRangeOrNumber(text,v=>v>=1&&v<=8);
+    if(hit)return {value:hit.value,label:`10Y ${hit.label}%`,note:"收益率点位直接比较"};
+  }
+  if(symbol==="BTC/USD"){
+    m=text.replace(/,/g,"").match(/BTC[^0-9$]*(?:\$)?(\d+(?:\.\d+)?)(k|K)?/);
+    if(m)return {value:parseFloat(m[1])*(m[2]?1000:1),label:`BTC ${m[1]}${m[2]||""}`,note:"加密货币点位与 BTC/USD 直接比较"};
+  }
+  return null;
+}
+function marketInstrument(view,ci,cell){
+  const d=DATA[view],asset=d.cols[ci],defaultSymbol=d.syms[ci],text=`${cell?.[1]||""} ${cell?.[2]||""}`.replace(/,/g,"");
+  let m=text.match(/(?:标普|S&P\s*500|SPX)\s*([0-9]{4,5})/i);
+  if(m){
+    return {symbol:"SPX",candidates:["SPX","GSPC"],assetLabel:"标普500指数",target:{value:parseFloat(m[1]),label:`标普${m[1]}`,note:"按标普500指数口径直接绘制,不做SPY换算"},fallbackCurrent:null};
+  }
+  m=text.match(/STOXX\s*600\s*(?:涨|至|\+)?\s*(\d{3,4})/i);
+  if(m)return {symbol:"STOXX600",candidates:["STOXX600"],assetLabel:"STOXX 600指数",target:{value:parseFloat(m[1]),label:`STOXX600 ${m[1]}`,note:"按STOXX 600指数口径直接绘制"},fallbackCurrent:null};
+  m=text.match(/STOXX\s*50\s*(?:涨|至|\+)?\s*(\d{3,5})/i);
+  if(m)return {symbol:"STOXX50",candidates:["STOXX50"],assetLabel:"Euro STOXX 50指数",target:{value:parseFloat(m[1]),label:`STOXX50 ${m[1]}`,note:"按STOXX 50指数口径直接绘制"},fallbackCurrent:null};
+  m=text.match(/TOPIX\s*(?:涨|至|\+)?\s*(\d{3,5})/i);
+  if(m)return {symbol:"TOPIX",candidates:["TOPIX"],assetLabel:"TOPIX指数",target:{value:parseFloat(m[1]),label:`TOPIX ${m[1]}`,note:"按TOPIX指数口径直接绘制"},fallbackCurrent:null};
+  const direct={symbol:defaultSymbol,candidates:[defaultSymbol],assetLabel:asset,fallbackCurrent:currentPoint(view,ci)};
+  direct.target=projectionTarget(asset,defaultSymbol,cell);
+  return direct;
+}
+function currentPoint(view,ci){
+  return parseNum(DATA[view].ref?.[ci]);
+}
+function chartCache(){
+  try{return JSON.parse(localStorage.getItem(STORAGE.chart)||"{}");}catch(e){return {};}
+}
+function saveChartCache(cache){
+  try{localStorage.setItem(STORAGE.chart,JSON.stringify(cache));}catch(e){}
+}
+async function fetchSeries(symbol){
+  const cache=chartCache(),key=`${todayKey()}_${symbol}`;
+  if(cache[key])return cache[key];
+  const url=`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=1day&outputsize=45&apikey=${encodeURIComponent(API_KEY)}`;
+  const r=await fetch(url,{cache:"no-store"});
+  const j=await r.json();
+  const values=Array.isArray(j.values)?j.values.map(item=>({date:item.datetime,value:parseFloat(item.close)})).filter(item=>Number.isFinite(item.value)).reverse():[];
+  if(values.length)cache[key]=values;
+  saveChartCache(cache);
+  return values;
+}
+async function fetchSeriesAny(candidates){
+  for(const symbol of candidates){
+    try{
+      const series=await fetchSeries(symbol);
+      if(series.length)return {symbol,series};
+    }catch(e){}
+  }
+  return {symbol:candidates[0],series:[]};
+}
+function fallbackSeries(current){
+  const base=Number.isFinite(current)?current:100;
+  return Array.from({length:18},(_,i)=>{
+    const wave=Math.sin(i/2.2)*0.018+Math.cos(i/4)*0.012;
+    return {date:`${i+1}`,value:base*(1+wave)};
+  });
+}
+function sparkPath(points,w,h,pad,min,max){
+  return points.map((pt,i)=>{
+    const x=pad+(points.length===1?0:i*(w-pad*2)/(points.length-1));
+    const y=h-pad-((pt.value-min)/(max-min||1))*(h-pad*2);
+    return `${i?"L":"M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+  }).join(" ");
+}
+function renderChartSvg(instr,series,current,sourceLabel){
+  const {symbol,target,assetLabel}=instr;
+  const demoMode=!series.length;
+  const demoBase=Number.isFinite(current)?current:(target?target.value:100);
+  const points=demoMode?fallbackSeries(demoBase):series;
+  const values=points.map(p=>p.value).concat(target?[target.value]:[]);
+  let min=Math.min(...values),max=Math.max(...values);
+  if(min===max){min*=0.98;max*=1.02;}
+  const span=max-min;min-=span*0.08;max+=span*0.08;
+  const w=620,h=190,pad=30,path=sparkPath(points,w,h,pad,min,max);
+  const last=points[points.length-1],first=points[0];
+  const targetY=target? h-pad-((target.value-min)/(max-min||1))*(h-pad*2):null;
+  const currentLabel=Number.isFinite(current)?current.toLocaleString(undefined,{maximumFractionDigits:2}):"--";
+  const targetLine=target?`<line x1="${pad}" y1="${targetY.toFixed(1)}" x2="${w-pad}" y2="${targetY.toFixed(1)}" stroke="#b45309" stroke-width="2" stroke-dasharray="6 5"/><text x="${w-pad}" y="${Math.max(14,targetY-6).toFixed(1)}" text-anchor="end" fill="#92400e" font-size="11">${esc(target.label)}</text>`:"";
+  return `
+    <div class="chartmeta">
+      <span>行情标的 <b>${esc(symbol)}</b></span>
+      <span>口径 <b>${esc(assetLabel)}</b></span>
+      <span>当前 <b>${esc(currentLabel)}</b></span>
+      ${target?`<span>展望线 <b>${esc(target.value.toLocaleString(undefined,{maximumFractionDigits:2}))}</b></span>`:`<span>暂无可解析展望点位</span>`}
+    </div>
+    <svg class="chartsvg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(symbol)} 走势图">
+      <rect x="0" y="0" width="${w}" height="${h}" fill="#ffffff"/>
+      <line x1="${pad}" y1="${pad}" x2="${pad}" y2="${h-pad}" stroke="#e5e7eb"/>
+      <line x1="${pad}" y1="${h-pad}" x2="${w-pad}" y2="${h-pad}" stroke="#e5e7eb"/>
+      <line x1="${pad}" y1="${pad+(h-pad*2)/2}" x2="${w-pad}" y2="${pad+(h-pad*2)/2}" stroke="#eef2f7"/>
+      ${targetLine}
+      <path d="${path}" fill="none" stroke="#1f3f5b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="${w-pad}" cy="${(h-pad-((last.value-min)/(max-min||1))*(h-pad*2)).toFixed(1)}" r="4" fill="#1f3f5b"/>
+      <text x="${pad}" y="${h-8}" fill="#6b7280" font-size="10">${esc(first.date||"")}</text>
+      <text x="${w-pad}" y="${h-8}" text-anchor="end" fill="#6b7280" font-size="10">${esc(last.date||sourceLabel||"")}</text>
+      <text x="${pad}" y="18" fill="#6b7280" font-size="10">${max.toLocaleString(undefined,{maximumFractionDigits:2})}</text>
+      <text x="${pad}" y="${h-pad-4}" fill="#6b7280" font-size="10">${min.toLocaleString(undefined,{maximumFractionDigits:2})}</text>
+    </svg>
+    <div class="chartnote">${demoMode?`Demo模拟走势: 暂未取到 ${esc(symbol)} 的真实日线,此曲线仅用于演示弹窗形态。`:(target?esc(target.note):"该观点没有可稳定解析的点位预测,因此只展示近期行情走势。")}${demoMode&&target?` 展望线仍按${esc(assetLabel)}口径展示,未做跨标的换算。`:""}</div>`;
+}
+async function loadTrackChart(view,ci,cell){
+  const d=DATA[view],el=document.getElementById("trackChart");
+  if(!el)return;
+  const instr=marketInstrument(view,ci,cell);
+  try{
+    const found=await fetchSeriesAny(instr.candidates);
+    instr.symbol=found.symbol;
+    const current=found.series.length?found.series[found.series.length-1].value:instr.fallbackCurrent;
+    el.innerHTML=renderChartSvg(instr,found.series,current,d.refLabel);
+  }catch(e){
+    el.innerHTML=renderChartSvg(instr,[],instr.fallbackCurrent,d.refLabel);
+  }
+}
+function updateStats(){
+  return;
+}
+function setMarketState(text,tone=""){
+  const pill=document.getElementById("cacheState");
+  if(pill){pill.className=`market-pill ${tone}`.trim();pill.textContent=text;}
+}
+function setBar(msg){const e=document.getElementById("barmsg");if(e)e.textContent=msg;}
+
+function render(){
+  const d=DATA[curView];
+  let shown=0;
+  let h='<table><thead><tr><th class="firmcell" style="background:#23272e;color:#fff;">机构</th>';
+  d.cols.forEach(c=>h+=`<th>${esc(c)}</th>`);h+='</tr></thead><tbody>';
+  if(d.ref){
+    h+=`<tr class="reflevel"><td>${esc(d.refLabel)}</td>`;
+    d.ref.forEach((v,ci)=>h+=`<td id="ref_${curView}_${ci}"><span class="tick">${esc(d.syms[ci])}</span><br>${esc(v)}</td>`);
+    h+='</tr>';
+  }
+  d.rows.forEach((row,ri)=>{
+    if(!rowMatches(row))return;
+    shown++;
+    const badge=row.side==="buy"?'<span class="badge buy">买</span>':'<span class="badge sell">卖</span>';
+    const m=M[row.f]||[row.f.slice(0,2),"#374151"];
+    h+=`<tr><td class="firmcell"><span class="mono" style="background:${esc(m[1])}">${esc(m[0])}</span>${esc(row.f)}${badge}</td>`;
+    row.c.forEach((cell,ci)=>{
+      const cls=cell[0],label=esc(cell[1])+renderChangeTag(cell);
+      if(cls==="na"||cls==="todo")h+=`<td class="cell ${esc(cls)}">${label}</td>`;
+      else h+=`<td class="cell ${esc(cls)}" title="${esc(cell[2])}" onclick="openTrack(${ri},${ci})">${label}</td>`;
+    });
+    h+='</tr>';
+  });
+  if(d.fwd){
+    h+=`<tr class="fwd"><td>${esc(d.fwdLabel)}</td>`;
+    d.fwd.forEach(v=>h+=`<td>${esc(v)}</td>`);
+    h+='</tr>';
+  }
+  h+='</tbody></table>';
+  if(!shown)h+='<div class="empty">没有匹配结果</div>';
+  document.getElementById("board").innerHTML=h;
+  updateStats();
+}
+
+function openTrack(ri,ci){
+  const d=DATA[curView],row=d.rows[ri],cell=row.c[ci],asset=d.cols[ci];
+  const prevCell=historyCell(curView,row.f,row.side,ci);
+  const m=M[row.f]||[row.f.slice(0,2),"#374151"];
+  const sideTxt=row.side==="buy"?'<span class="badge buy">买方</span>':'<span class="badge sell">卖方</span>';
+  const showCurrent=hasCurrentPeriod(cell);
+  const displayCell=showCurrent?cell:prevCell;
+  const prevStyle=ratingStyle(prevCell[0]),curStyle=ratingStyle(displayCell[0]);
+  const info=showCurrent?changeInfo(prevCell,cell):{kind:"flat",text:"无变化"};
+  const instr=marketInstrument(curView,ci,displayCell);
+  const periodText=showCurrent?`${BASE_SNAPSHOT} → ${SNAP}`:`${BASE_SNAPSHOT}`;
+  const levels=showCurrent?`
+        <span class="lvl" style="background:${prevStyle.bg};color:${prevStyle.color}">${esc(RL[prevCell[0]])}</span>
+        <span>→</span>
+        <span class="lvl" style="background:${curStyle.bg};color:${curStyle.color}">${esc(RL[displayCell[0]])}</span>`:
+        `<span class="lvl" style="background:${prevStyle.bg};color:${prevStyle.color}">${esc(RL[prevCell[0]])}</span>`;
+  const timeline=showCurrent?`
+    <div class="tl ${esc(info.kind)}">
+      <div class="tlnode"><span class="ratebig" style="background:${prevStyle.bg};color:${prevStyle.color}">${esc(RL[prevCell[0]])}</span>
+      <div class="tldot" style="background:${prevStyle.bg}"></div><div class="tllab">${esc(BASE_SNAPSHOT.slice(0,7))}<br>${esc(prevCell[1])}</div></div>
+      <div class="tlconn"></div>
+      <div class="tlnode"><span class="ratebig" style="background:${curStyle.bg};color:${curStyle.color}">${esc(RL[displayCell[0]])}</span>
+      <div class="tldot" style="background:${curStyle.bg}"></div><div class="tllab">${esc(SNAP.slice(0,7))}<br>${esc(displayCell[1])}${renderChangeTag(displayCell)}</div></div>
+    </div>`:
+    `<div class="tl single flat">
+      <div class="tlnode"><span class="ratebig" style="background:${prevStyle.bg};color:${prevStyle.color}">${esc(RL[prevCell[0]])}</span>
+      <div class="tldot" style="background:${prevStyle.bg}"></div><div class="tllab">${esc(BASE_SNAPSHOT.slice(0,7))}<br>${esc(prevCell[1])}</div></div>
+    </div>`;
+  const currentRow=showCurrent?`<tr><td>${esc(SNAP)}</td><td>${esc(displayCell[1])}${renderChangeTag(displayCell)}</td><td>${esc(displayCell[2])}</td></tr>`:"";
+  document.getElementById("modal").innerHTML=`
+    <h3><span class="mono" style="background:${esc(m[1])}">${esc(m[0])}</span>${esc(row.f)} ${sideTxt}</h3>
+    <div class="msub">资产:${esc(asset)} · ${esc(periodText)}</div>
+    <div class="changehero ${esc(info.kind)}">
+      <div><div class="k">评级变化</div><div class="v">${esc(info.text)}</div></div>
+      <div class="levels">
+        ${levels}
+      </div>
+    </div>
+    ${timeline}
+    <div class="chartcard">
+      <div class="charthead"><b>行情走势 · ${esc(instr.symbol)}</b><span>${esc(instr.assetLabel||asset)}</span></div>
+      <div class="chartbody" id="trackChart"><div class="loading">正在加载走势图…</div></div>
+    </div>
+    <table class="tracktable">
+      <tr><th>期</th><th>观点</th><th>原文/摘要</th></tr>
+      <tr><td>${esc(BASE_SNAPSHOT)}</td><td>${esc(prevCell[1])}</td><td>${esc(prevCell[2])}</td></tr>
+      ${currentRow}
+    </table>
+    ${sourceBlock(prevCell,cell,showCurrent)}
+    <button class="closebtn" onclick="closeTrack()">关闭</button>`;
+  document.getElementById("overlay").classList.add("show");
+  loadTrackChart(curView,ci,displayCell);
+}
+function closeTrack(){document.getElementById("overlay").classList.remove("show");}
+document.getElementById("overlay").onclick=e=>{if(e.target.id==="overlay")closeTrack();};
+
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+  b.classList.add("active");curView=b.dataset.view;render();
+});
+document.querySelectorAll(".filter").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".filter").forEach(x=>x.classList.remove("active"));
+  b.classList.add("active");curSide=b.dataset.side;render();
+});
+document.getElementById("searchin").addEventListener("input",e=>{curQuery=e.target.value;render();});
+
+document.getElementById("note").innerHTML=
+  '说明 · 格内为浓缩观点,完整观点见点击后的 track 面板。色阶由后台评级驱动,对外不显示 -2~+2 分数。'+
+  '买/卖按出观点的部门划分;旗舰大行买、卖两行并列。'+
+  '行情行按本地日期每日最多自动联网一次;当天再次打开优先使用本地缓存。';
+
+/* ===== 每日行情更新:Twelve Data ===== */
+const FDEC={eq:[2,2,2,2,2],ficc:[null,4,4,2,2,1,0]}; // null=百分比;index6=整数千分位
+function fmtVal(view,ci,raw){
+  const n=parseFloat(raw); if(isNaN(n))return raw;
+  if(view==="ficc"&&ci===0)return n.toFixed(2)+"%";
+  if(view==="ficc"&&ci===6)return Math.round(n).toLocaleString();
+  const d=FDEC[view][ci]; return n.toFixed(d==null?2:d);
+}
+function loadQuoteCache(){
+  try{
+    const raw=localStorage.getItem(STORAGE.cache);
+    const cache=raw?JSON.parse(raw):null;
+    return cache&&cache.refs?cache:null;
+  }catch(e){return null;}
+}
+function saveQuoteCache(cache){
+  latestMarketCache=cache;
+  try{localStorage.setItem(STORAGE.cache,JSON.stringify(cache));}catch(e){}
+}
+function applyQuoteCache(cache){
+  if(!cache||!cache.refs)return;
+  ["eq","ficc"].forEach(view=>{
+    if(Array.isArray(cache.refs[view])&&cache.refs[view].length===DATA[view].ref.length){
+      DATA[view].ref=cache.refs[view].slice();
+    }
+  });
+  setQuoteDate(cache.asof);
+}
+function isFreshCache(cache){return cache&&cache.dateKey===todayKey();}
+function setQuoteDate(asof){
+  const date=asof||"待更新";
+  DATA.eq.refLabel=`上一交易日(${date})`;
+  DATA.ficc.refLabel=`上一交易日(${date})`;
+}
+function marketStateFromCache(cache){
+  return cache&&cache.status==="failed"?["今日失败","danger"]:["今日已更新","ok"];
+}
+function setFreshCacheMessage(cache){
+  const [text,tone]=marketStateFromCache(cache);
+  setMarketState(text,tone);
+  setBar(cache.status==="failed"?`今日自动更新失败 · ${cacheTimeLabel(cache)}`:`使用今日缓存 · ${cacheTimeLabel(cache)}`);
+}
+function cacheTimeLabel(cache){
+  if(!cache||!cache.fetchedAt)return "";
+  const d=new Date(cache.fetchedAt);
+  if(Number.isNaN(d.getTime()))return "";
+  return d.toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
+}
+async function tdQuote(syms){
+  const url="https://api.twelvedata.com/quote?symbol="+encodeURIComponent(syms.join(","))+"&apikey="+encodeURIComponent(API_KEY);
+  const r=await fetch(url,{cache:"no-store"});
+  const j=await r.json();
+  if(j&&j.symbol&&j.close!==undefined)return {[j.symbol]:j};
+  return j;
+}
+async function fetchQuotes({force=false}={}){
+  const cached=loadQuoteCache();
+  if(!force&&isFreshCache(cached)){
+    latestMarketCache=cached;applyQuoteCache(cached);render();
+    setFreshCacheMessage(cached);
+    return;
+  }
+  const btn=document.getElementById("refreshbtn");
+  btn.disabled=true;setMarketState("更新中","warn");setBar("正在联网更新行情…");
+  const groups=[
+    {view:"eq",syms:DATA.eq.syms},
+    {view:"ficc",syms:["EUR/USD","USD/CNY","USD/JPY","XAU/USD"]},
+    {view:"ficc",syms:["WTI"]},
+    {view:"ficc",syms:["BTC/USD"]},
+    {view:"ficc",syms:["US10Y"]}
+  ];
+  let asof="",ok=0,fail=0;
+  try{
+    for(const g of groups){
+      let res; try{res=await tdQuote(g.syms);}catch(e){res={};}
+      for(const s of g.syms){
+        const ci=DATA[g.view].syms.indexOf(s),item=res?res[s]:null;
+        if(item&&item.close!==undefined&&item.status!=="error"){
+          DATA[g.view].ref[ci]=fmtVal(g.view,ci,item.close);ok++;
+          if(item.datetime&&item.datetime>asof)asof=item.datetime;
+        }else fail++;
+      }
+    }
+    setQuoteDate(asof);
+    render();
+    if(ok===0){
+      saveQuoteCache({dateKey:todayKey(),fetchedAt:new Date().toISOString(),status:"failed",asof:"",ok,fail,refs:{eq:DATA.eq.ref.slice(),ficc:DATA.ficc.ref.slice()}});
+      setMarketState("今日失败","danger");
+      setBar("行情加载失败: key 无效、配额用尽或浏览器限制。");
+      return;
+    }
+    const cache={dateKey:todayKey(),fetchedAt:new Date().toISOString(),status:"ok",asof,ok,fail,refs:{eq:DATA.eq.ref.slice(),ficc:DATA.ficc.ref.slice()}};
+    saveQuoteCache(cache);
+    setMarketState("今日已更新","ok");
+    setBar(`行情已更新 · 上一交易日 ${asof||"--"} · ${ok} 项成功${fail?` · ${fail} 项未取到`:""}`);
+  }catch(e){
+    saveQuoteCache({dateKey:todayKey(),fetchedAt:new Date().toISOString(),status:"failed",asof:"",ok,fail,refs:{eq:DATA.eq.ref.slice(),ficc:DATA.ficc.ref.slice()}});
+    setMarketState("今日失败","danger");
+    setBar("行情加载出错,已保留现有基线或缓存。");
+  }finally{
+    btn.disabled=false;
+  }
+}
+function initMarket(){
+  const cache=loadQuoteCache();
+  if(cache){latestMarketCache=cache;applyQuoteCache(cache);}
+  render();
+  if(isFreshCache(cache)){
+    setFreshCacheMessage(cache);
+  }else{
+    fetchQuotes({force:false});
+  }
+}
+document.getElementById("refreshbtn").onclick=()=>{
+  fetchQuotes({force:true});
+};
+
+initMarket();
+</script>
+</body>
+</html>
