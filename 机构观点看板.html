@@ -51,7 +51,13 @@
   td.na:hover,td.todo:hover{filter:none;outline:none;}
   .reflevel td{background:#fbf3dd;color:#1f2430;font-weight:700;font-size:11.5px;}
   .reflevel td:first-child{background:#f3e7c4;}
+  .statrow td{background:#fbfcfd;font-size:10.5px;font-weight:600;color:#6b7280;}
+  .statrow td:first-child{background:#eef1f4;color:#374151;text-align:left;white-space:nowrap;}
   .tick{font-size:9px;font-weight:700;color:#8a6d1f;opacity:.8;}
+  .mtdytd{font-size:9px;font-weight:600;margin-top:2px;color:#6b7280;}
+  .up{color:#15803d;}.dn{color:#b91c1c;}
+  .pub{font-size:8.5px;color:#9aa0aa;margin-top:3px;font-weight:400;}
+  td.high .pub,td.low .pub{color:rgba(255,255,255,.75);}
   .databar{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;margin-bottom:12px;font-size:12px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;}
   .market-pill{display:inline-flex;align-items:center;justify-content:center;min-width:80px;border-radius:16px;padding:4px 10px;background:var(--soft);color:#42505f;font-weight:700;}
   .market-pill.ok{background:#ecfdf5;color:var(--ok);}
@@ -102,6 +108,20 @@
   .chartmeta b{color:var(--ink);}
   .chartsvg{width:100%;height:auto;display:block;}
   .chartnote{font-size:11px;color:var(--muted);line-height:1.45;margin-top:8px;}
+  .chartmarks{display:grid;gap:4px;margin-top:8px;font-size:11px;color:var(--muted);line-height:1.45;}
+  .chartmarks b{color:var(--ink);}
+  .chartmarks span{display:inline-block;margin-right:7px;color:var(--ink);font-weight:700;}
+  .successcard{margin-top:10px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:11px 12px;}
+  .successhead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:8px;}
+  .successhead b{font-size:13px}.successhead span{font-size:11px;color:var(--muted);}
+  .successgrid{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:8px;margin-bottom:8px;}
+  .successmetric{background:#f8fafc;border:1px solid #edf1f6;border-radius:7px;padding:8px;}
+  .successmetric .k{font-size:10px;color:var(--muted);font-weight:700;margin-bottom:3px;}
+  .successmetric .v{font-size:16px;font-weight:800;}
+  .successmetric.ok .v{color:var(--ok);}.successmetric.bad .v{color:var(--danger);}
+  .successnote{font-size:11px;color:var(--muted);line-height:1.45;}
+  .successrows{margin-top:8px;font-size:11px;}
+  .resultok{color:var(--ok);font-weight:800;}.resultbad{color:var(--danger);font-weight:800;}.resultskip{color:var(--muted);font-weight:700;}
   .loading{font-size:12px;color:var(--muted);padding:34px 8px;text-align:center;background:#f8fafc;border-radius:7px;}
   .sources{margin-top:10px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:10px 12px;font-size:12px;line-height:1.6;}
   .sources b{display:block;margin-bottom:4px;}
@@ -116,6 +136,7 @@
     .databar{grid-template-columns:1fr;align-items:stretch;}
     #barmsg{text-align:left;justify-self:start;}
     .changehero{grid-template-columns:1fr}.changehero .levels{white-space:normal}
+    .successgrid{grid-template-columns:1fr 1fr;}
   }
 </style>
 </head>
@@ -164,148 +185,241 @@ const M={  // monogram: [缩写, 颜色]
  "美林美银":["美银","#e31837"],"高盛":["GS","#1c2c5b"],"瑞银":["瑞银","#e60000"],
  "摩根士丹利":["大摩","#00482b"],"德意志":["德银","#0018a8"],"摩根大通":["摩通","#6b4423"],
  "麦格理":["麦格","#2f3640"],"巴克莱":["巴克","#00a3e0"],"星展":["星展","#ed1c24"],
- "汇丰":["汇丰","#db0011"],"渣打":["渣打","#0473ea"],"贝莱德":["贝","#111827"]
+ "汇丰":["汇丰","#db0011"],"渣打":["渣打","#0473ea"],"贝莱德":["贝","#111827"],
+ "恒生银行":["恒生","#d2232a"]
 };
 // cell = [rating, 浓缩摘要, 完整观点]
 const TODO=["todo","待补","该口径暂无数据,后续月度更新补入"];
 const DATA={
  eq:{cols:["美股","欧股","新兴/亚洲","中国市场","日本市场"],
-  syms:["SPY","FEZ","EEM","MCHI","EWJ"],
+  syms:["SPY","FEZ","E新兴市场","MCHI","EWJ"],
   refLabel:"上一交易日(待更新)",ref:["—","—","—","—","—"],
   rows:[
-   {f:"美林美银",side:"sell",c:[["mhigh","牛市延续","2026年牛市将持续,乐观"],["neutral","中性","中性"],["neutral","中性","中性"],["mlow","轻微低配","轻微低配,受经济放缓和消费需求影响"],["na","无预测","无预测"]]},
-   {f:"高盛",side:"sell",c:[["high","标普7600 +12%","标普500涨12%至7600"],["neutral","STOXX600 +6%","STOXX600涨6%至615"],["high","MSCI新兴 +13%","MSCI新兴涨13%至1565"],["mhigh","中性偏乐观","中性偏乐观"],["neutral","TOPIX +8%","TOPIX涨8%至3600"]]},
+   {f:"美林美银",side:"sell",c:[["mhigh","牛市延续","2026年牛市将持续,乐观。"],["neutral","中性","中性"],["neutral","中性","中性"],["mlow","轻微低配","轻微低配,受经济放缓和消费需求影响。"],["na","无预测","无预测"]]},
+   {f:"高盛",side:"sell",c:[["high","标普+","看好美股"],["neutral","中性","中性"],["high","看好·超配","看好·超配"],["mhigh","中性偏乐观","中性偏乐观"],["neutral","中性","TOPIX"]]},
    {f:"高盛",side:"buy",c:[TODO,TODO,TODO,TODO,TODO]},
-   {f:"瑞银",side:"buy",c:[["high","标普7700","标普500达到7,700点"],["neutral","STOXX50 +8%","STOXX50涨8%至6200"],["neutral","资本流入","美元走软吸引资本流入"],["high","MSCI中国 +12%","MSCI中国涨12%到102"],["neutral","东证 +5%","东证指数涨5%到3600"]]},
+   {f:"瑞银",side:"buy",c:[["high","看好美股","看好美股"],["neutral","中性","中性"],["neutral","资本流入","美元走软吸引资本流入。"],["high","MSCI中国 +","MSCI中国"],["neutral","东证 +","中性"]]},
    {f:"瑞银",side:"sell",c:[TODO,TODO,TODO,TODO,TODO]},
-   {f:"摩根士丹利",side:"sell",c:[["high","高配","高配"],["neutral","中性","中性"],["neutral","中性","中性"],["neutral","维持稳定","维持稳定,受益于政策支持"],["neutral","中性","中性"]]},
+   {f:"摩根士丹利",side:"sell",c:[["high","高配","高配"],["neutral","中性","中性"],["neutral","中性","中性"],["neutral","维持稳定","维持稳定,受益于政策支持。"],["neutral","中性","中性"]]},
    {f:"摩根士丹利",side:"buy",c:[TODO,TODO,TODO,TODO,TODO]},
-   {f:"德意志",side:"sell",c:[["high","标普7500","标普500达到7,500点"],["neutral","STOXX50 5950","STOXX50到5950点"],["neutral","MSCI新兴 1480","MSCI新兴到1480"],["neutral","亚太除日 970","明晟亚洲除日本指数到970"],["neutral","MSCI日本 2200","MSCI日本(日元)到2200"]]},
-   {f:"摩根大通",side:"buy",c:[["mhigh","大盘跑赢,乐观","大公司将继续跑赢规模小公司,乐观"],["mhigh","乐观,安全开支","乐观,安全开支带动盈利"],["neutral","利好资源国","中美竞争利好新兴资源类国家和转口贸易"],["neutral","中性,战术机会","中性:情绪波动快于基本面,带来战术机会"],["mhigh","差异化机会","日本提供了差异化的投资机会,乐观"]]},
+   {f:"德意志",side:"sell",c:[["high","看好美股","看好美股"],["neutral","中性","中性"],["neutral","中性","中性"],["neutral","亚太除日","中性"],["neutral","中性","中性"]]},
+   {f:"摩根大通",side:"buy",c:[["mhigh","大盘跑赢，乐观","大公司将继续跑赢规模小公司,乐观。"],["mhigh","乐观，安全开支","乐观,安全开支带动盈利。"],["neutral","利好资源国","中美竞争利好新兴资源类国家和转口贸易。"],["neutral","中性，战术机会","中性:情绪波动快于基本面,带来战术机会。"],["mhigh","差异化机会","日本提供了差异化的投资机会,乐观。"]]},
    {f:"摩根大通",side:"sell",c:[TODO,TODO,TODO,TODO,TODO]},
-   {f:"麦格理",side:"sell",c:[["mlow","相对低配","相对低配"],["mhigh","增持,估值优","增持:估值更具吸引力、盈利前景稳健"],["low","低配","低配"],["mhigh","增持,经济韧性","增持:经济韧性+对冲美国科技股过热"],["mhigh","增持,财政+汇率","增持:财政刺激与汇率对出口的支撑"]]},
-   {f:"巴克莱",side:"sell",c:[["neutral","估值集中度极端","美股的估值和集中度都已达到极端水平"],["mhigh","盈利改善可买","盈利改善、估值具吸引力,跌下来可买"],["neutral","估值低廉","股市仍估值低廉"],["mhigh","值得投资","第二大经济体值得投资,政策支持AI供应链、再平衡"],["na","无预测","无预测"]]},
-   {f:"星展",side:"buy",c:[["mhigh","结构性看好","偏乐观/结构性看好"],["mhigh","盈利增强","盈利预期增强,具备继续上涨的基础"],["mhigh","估值折价","偏乐观,估值折价+美联储转向"],["mhigh","谨慎乐观","谨慎乐观:充裕的流动性、相对吸引估值"],["mhigh","中性偏乐","中性偏乐观:政策与汇率/盈利修复驱动"]]},
-   {f:"汇丰",side:"buy",c:[["high","超配","维持对美国股票的超配立场"],["neutral","中性","采取中性立场"],["mhigh","亚洲引擎","亚洲增长引擎,货币财政双宽松"],["mhigh","加大配置","加大对中国市场的配置力度"],["mhigh","增持,治理改革","增持:组合分散+治理改革+财政宽松"]]},
-   {f:"渣打",side:"buy",c:[["high","超配","超配"],["mlow","低配","低配:美国贸易压力、估值过高、增长乏力"],["high","高配","高配"],["high","政策支撑,高配","政策支撑,高配"],["mlow","低配","低配:日元走强+中日摩擦+盈利前景偏弱"]]},
-   {f:"贝莱德",side:"buy",c:[["mhigh","AI驱动,顺风","AI主题驱动盈利;宏观背景偏顺风"],["neutral","精选,中立","精选策略(中立):欧洲国防科技领域的机遇"],["neutral","中立,重构机会","中立,转型和供应链重构机会"],["neutral","中立","中立:中美贸易关系趋稳,但地产压力与老龄化约束宏观"],["mhigh","看好","看好:强名义GDP、企业capex、治理改革"]]}
+   {f:"麦格理",side:"sell",c:[["mlow","相对低配","相对低配"],["mhigh","增持，估值优","增持:估值更具吸引力、盈利前景稳健。"],["low","低配","低配"],["mhigh","增持，经济韧性","增持:经济韧性+对冲美国科技股过热。"],["mhigh","增持，财政+汇率","增持:财政刺激与汇率对出口的支撑。"]]},
+   {f:"巴克莱",side:"sell",c:[["neutral","估值集中度极端","美股的估值和集中度都已达到极端水平。"],["mhigh","盈利改善可买","盈利改善、估值具吸引力,跌下来可买。"],["neutral","估值低廉","股市仍估值低廉"],["mhigh","值得投资","第二大经济体值得投资,政策支持AI供应链、再平衡。"],["na","无预测","无预测"]]},
+   {f:"星展",side:"buy",c:[["mhigh","结构性看好","偏乐观/结构性看好。"],["mhigh","盈利增强","盈利预期增强,具备继续上涨的基础。"],["mhigh","估值折价","偏乐观,估值折价+美联储转向。"],["mhigh","谨慎乐观","谨慎乐观:充裕的流动性、相对吸引估值。"],["mhigh","中性偏乐","中性偏乐观:政策与汇率/盈利修复驱动。"]]},
+   {f:"汇丰",side:"buy",c:[["high","超配","维持对美国股票的超配立场。"],["neutral","中性","采取中性立场"],["mhigh","亚洲引擎","亚洲增长引擎,货币财政双宽松。"],["mhigh","加大配置","加大对中国市场的配置力度。"],["mhigh","增持，治理改革","增持:组合分散+治理改革+财政宽松。"]]},
+   {f:"渣打",side:"buy",c:[["high","超配","超配"],["mlow","低配","低配:美国贸易压力、估值过高、增长乏力。"],["high","高配","高配"],["high","政策支撑，高配","政策支撑,高配"],["mlow","低配","低配:日元走强+中日摩擦+盈利前景偏弱。"]]},
+   {f:"贝莱德",side:"buy",c:[["mhigh","AI驱动，顺风","AI主题驱动盈利;宏观背景偏顺风。"],["neutral","精选，中立","精选策略(中立):欧洲国防科技领域的机遇。"],["neutral","中立，重构机会","中立,转型和供应链重构机会。"],["neutral","中立","中立:中美贸易关系趋稳,但地产压力与老龄化约束宏观。"],["mhigh","看好","看好:强名义GDP、企业资本开支、治理改革。"]]},
+   {f:"恒生银行",side:"buy",c:[TODO,TODO,TODO,TODO,TODO]}
   ]},
  ficc:{cols:["10年美债","欧元","人民币","日元","原油","黄金","加密货币"],
-  syms:["US10Y","EUR/USD","USD/CNY","USD/JPY","WTI","XAU/USD","BTC/USD"],
+  syms:["US10Y","EUR/USD","USD/CNY","USD/JPY","WTI/USD","XAU/USD","BTC/USD"],
   refLabel:"上一交易日(待更新)",ref:["4.18%","1.175","7.043","155.22","60.36","4334.3","86,265"],
   rows:[
-   {f:"美林美银",side:"sell",c:[["neutral","4.0-4.25%","4.00%–4.25%,略微低配"],["neutral","中性","中性,2025年已弥补低估"],["mhigh","看好","看好,在购买力平价上仍严重低估"],["mhigh","看好","看好,在购买力平价上仍严重低估"],["mlow","供应拖累","不断增长的石油供应拖累油价"],["high","$5000","宽松货币政策支撑:5000美元"],["na","无预测","无预测"]]},
-   {f:"高盛",side:"sell",c:[["neutral","4.2% 中性","4.2% 中性"],["mhigh","1.25","1.25"],["mhigh","6.85","6.85,贸易顺差压力"],["neutral","154 中性","154 中性"],["low","$54 悲观","54 悲观"],["high","$4900 乐观","4900 乐观"],["na","无预测","无预测"]]},
+   {f:"美林美银",side:"sell",c:[["neutral","中性","–,略微低配"],["neutral","中性","中性,2025年已弥补低估。"],["mhigh","看好","看好,在购买力平价上仍严重低估。"],["mhigh","看好","看好,在购买力平价上仍严重低估。"],["mlow","供应拖累","不断增长的石油供应拖累油价。"],["high","看好·超配","宽松货币政策支撑"],["na","无预测","无预测"]]},
+   {f:"高盛",side:"sell",c:[["neutral","中性","中性"],["mhigh","谨慎偏多","1."],["mhigh","谨慎偏多","6.贸易顺差压力"],["neutral","中性","中性"],["low","悲观","悲观"],["high","乐观","乐观"],["na","无预测","无预测"]]},
    {f:"高盛",side:"buy",c:[TODO,TODO,TODO,TODO,TODO,TODO,TODO]},
-   {f:"瑞银",side:"buy",c:[["high","3.75%","3.75%"],["neutral","1.2 中性","1.2 中性"],["mhigh","走强至6.9","对美元走强至6.9"],["mhigh","回升至146","对美元逐步回升至146"],["high","涨至67","显著上涨至67"],["mhigh","涨至4300","进一步上涨至4300"],["mhigh","少量配置","少量配置"]]},
+   {f:"瑞银",side:"buy",c:[["high","看好·超配","看好·超配"],["neutral","中性","1.2 中性"],["mhigh","谨慎偏多","对美元"],["mhigh","谨慎偏多","对美元逐步回"],["high","看好·超配","显著上"],["mhigh","谨慎偏多","进一步上"],["mhigh","少量配置","少量配置"]]},
    {f:"瑞银",side:"sell",c:[TODO,TODO,TODO,TODO,TODO,TODO,TODO]},
-   {f:"摩根士丹利",side:"sell",c:[["neutral","4.05","4.05"],["neutral","1.16","1.16"],["neutral","7.05","7.05"],["mhigh","147","147"],["mlow","偏软到60","偏软到60"],["mhigh","4500","到4500"],["na","无预测","无预测"]]},
+   {f:"摩根士丹利",side:"sell",c:[["neutral","中性","4."],["neutral","中性","1."],["neutral","中性","7."],["mhigh","谨慎偏多","谨慎偏多"],["mlow","偏软","偏软"],["mhigh","谨慎偏多","谨慎偏多"],["na","无预测","无预测"]]},
    {f:"摩根士丹利",side:"buy",c:[TODO,TODO,TODO,TODO,TODO,TODO,TODO]},
-   {f:"德意志",side:"sell",c:[["neutral","4.15","4.15"],["neutral","1.15","1.15"],["neutral","7.15","7.15"],["mhigh","145","145"],["mlow","跌至60","跌至60"],["mhigh","4500","到4500"],["na","无预测","无预测"]]},
-   {f:"摩根大通",side:"buy",c:[["mhigh","乐观","乐观"],["neutral","货币多元化","实现货币敞口的多元化"],["neutral","货币多元化","实现货币敞口的多元化"],["neutral","货币多元化","实现货币敞口的多元化"],["neutral","对冲地缘","能源商品可对冲地缘风险"],["mhigh","央行买金支撑","美元武器化→央行买金→形成支撑"],["mhigh","市值扩张","市值扩张与更友好的监管环境"]]},
+   {f:"德意志",side:"sell",c:[["neutral","中性","4."],["neutral","中性","1."],["neutral","中性","7."],["mhigh","谨慎偏多","谨慎偏多"],["mlow","偏低配","偏低配"],["mhigh","谨慎偏多","谨慎偏多"],["na","无预测","无预测"]]},
+   {f:"摩根大通",side:"buy",c:[["mhigh","乐观","乐观"],["neutral","货币多元化","实现货币敞口的多元化。"],["neutral","货币多元化","实现货币敞口的多元化。"],["neutral","货币多元化","实现货币敞口的多元化。"],["neutral","对冲地缘","能源商品可对冲地缘风险。"],["mhigh","央行买金支撑","美元武器化→央行买金→形成支撑。"],["mhigh","市值扩张","市值扩张与更友好的监管环境。"]]},
    {f:"摩根大通",side:"sell",c:[TODO,TODO,TODO,TODO,TODO,TODO,TODO]},
-   {f:"麦格理",side:"sell",c:[["mlow","4.50%","4.50%"],["na","无预测","无预测"],["na","无预测","无预测"],["na","无预测","无预测"],["mlow","均价56.63","WTI 2026年均价56.63/桶"],["neutral","均价4225","2026年均价4,225美元"],["na","无预测","无预测"]]},
-   {f:"巴克莱",side:"sell",c:[["mhigh","偏乐观","债券前景总体仍偏乐观"],["neutral","1.13","1.13"],["na","无预测","无预测"],["na","无预测","无预测"],["neutral","非优先配置","不作为优先配置"],["neutral","多元化工具","美元多元化工具"],["neutral","难成多元化收益","日渐成熟但无法成为多元化收益"]]},
-   {f:"星展",side:"buy",c:[["neutral","4.20%","4.20%"],["neutral","1.2","1.2"],["neutral","7.02","7.02"],["mhigh","142","142"],["mhigh","62-67","62-67美元"],["mhigh","降息+去美元化","降息+去美元化带来顺风"],["mhigh","流动性顺风","“流动性改善”带来顺风"]]},
-   {f:"汇丰",side:"buy",c:[["na","无预测","无预测"],["na","无预测","无预测"],["na","无预测","无预测"],["mhigh","142","142"],["na","无预测","无预测"],["mhigh","央行需求+贬值","央行需求+美元贬值+资金流入"],["na","无预测","无预测"]]},
-   {f:"渣打",side:"buy",c:[["mhigh","3.75-4.0%","3.75-4.00%"],["neutral","1.2","1.2"],["neutral","7.0","7.0"],["neutral","147","147"],["neutral","60","60"],["mhigh","4800","4800"],["high","BTC $150k","BTC: $150,000"]]},
-   {f:"贝莱德",side:"buy",c:[["mlow","减持长债","战术上减持长期美国国债"],["neutral","中立","中立"],["mhigh","看好EM货币","美元走弱推高稳健财政EM国家货币"],["mhigh","乐观","乐观"],["na","无预测","无预测"],["mhigh","看好","看好"],["mhigh","融入主流支付","稳定币日益融入主流支付系统"]]}
+   {f:"麦格理",side:"sell",c:[["mlow","偏低配","偏低配"],["na","无预测","无预测"],["na","无预测","无预测"],["na","无预测","无预测"],["mlow","均价","WTI 2026年均价。"],["neutral","均价","2026年均价"],["na","无预测","无预测"]]},
+   {f:"巴克莱",side:"sell",c:[["mhigh","偏乐观","债券前景总体仍偏乐观。"],["neutral","中性","1."],["na","无预测","无预测"],["na","无预测","无预测"],["neutral","非优先配置","不作为优先配置"],["neutral","多元化工具","美元多元化工具"],["neutral","难成多元化收益","日渐成熟但无法成为多元化收益。"]]},
+   {f:"星展",side:"buy",c:[["neutral","中性","中性"],["neutral","中性","1.2"],["neutral","中性","7."],["mhigh","谨慎偏多","谨慎偏多"],["mhigh","谨慎偏多","-"],["mhigh","降息+去美元化","降息+去美元化带来顺风。"],["mhigh","流动性顺风","“流动性改善”带来顺风。"]]},
+   {f:"汇丰",side:"buy",c:[["na","无预测","无预测"],["na","无预测","无预测"],["na","无预测","无预测"],["mhigh","谨慎偏多","谨慎偏多"],["na","无预测","无预测"],["mhigh","央行需求+贬值","央行需求+美元贬值+资金流入。"],["na","无预测","无预测"]]},
+   {f:"渣打",side:"buy",c:[["mhigh","谨慎偏多","3.-"],["neutral","中性","1.2"],["neutral","中性","7.0"],["neutral","谨慎偏多","谨慎偏多"],["neutral","中性","中性"],["mhigh","谨慎偏多","谨慎偏多"],["high","看好·超配","BTC"]]},
+   {f:"贝莱德",side:"buy",c:[["mlow","减持长债","战术上减持长期美国国债。"],["neutral","中立","中立"],["mhigh","看好新兴市场货币","美元走弱推高稳健财政新兴市场国家货币。"],["mhigh","乐观","乐观"],["na","无预测","无预测"],["mhigh","看好","看好"],["mhigh","融入主流支付","稳定币日益融入主流支付系统。"]]},
+   {f:"恒生银行",side:"buy",c:[TODO,TODO,TODO,TODO,TODO,TODO,TODO]}
   ],
   fwdLabel:"市场远期价格",fwd:["无数据","1.1928","6.91","152","57.66","4533","BTC:92,685"]}
 };
 
+function autoEventUnsafe(view,firm,side,asset,cell){
+  const raw=String(cell?.[2]||""),source=String(cell?.[5]||"");
+  const fromAuto=/\.pdf\s+p\d+/i.test(raw)||source.startsWith("Google Drive:");
+  if(!fromAuto)return false;
+  if(/In Europe, Middle East and Africa|Commission \(EC\)|No assurance can be given|capital may be at risk|real loss in value/i.test(raw))return true;
+  if(/Slide Title Page|Bloomberg Global Aggregate Index|Indexes are unmanaged|It is not possible to invest directly|Bureau of Labor Statistics/i.test(raw))return true;
+  if(asset==="原油"&&/asiaequitysc|fxthemesc|goldsc/i.test(source+" "+raw))return true;
+  if(asset==="10年美债"&&/fxthemesc|fx-moves|viewpoint-fx/i.test(source+" "+raw))return true;
+  return false;
+}
 function setCell(view,firm,side,asset,nextCell){
+  if(autoEventUnsafe(view,firm,side,asset,nextCell))return;
   const d=DATA[view],ri=d.rows.findIndex(row=>row.f===firm&&row.side===side),ci=d.cols.indexOf(asset);
   if(ri>=0&&ci>=0)d.rows[ri].c[ci]=nextCell;
 }
 const BASE_SNAPSHOT="2025-12-15";
 const BASE_DATA=JSON.parse(JSON.stringify(DATA));
 function applyLatestSnapshot(){
-  setCell("eq","美林美银","sell","美股",["mhigh","标普7100,盈利+","BofA Global Research 2026更新: 标普500年末目标7,100; EPS预计+14%, AI与资本开支仍支撑,但指数涨幅较温和。","point"]);
-  setCell("eq","美林美银","sell","新兴/亚洲",["mhigh","美元弱,EM顺风","BofA Global Research: 美元走弱、利率下降与低油价为新兴市场提供顺风。","up"]);
-  setCell("eq","美林美银","sell","中国市场",["mhigh","GDP 4.7%,上修","BofA Global Research: 中国2026年GDP预期上修至4.7%, 贸易与刺激政策改善, 风险偏上行。","up"]);
-  setCell("ficc","美林美银","sell","10年美债",["neutral","4.0-4.25%","BofA Global Research: 10年美债2026年底4.0%-4.25%, 风险偏下行。"]);
-  setCell("ficc","美林美银","sell","原油",["mlow","低油价顺风","BofA Global Research: 低油价被列为新兴市场顺风之一, 油价口径维持偏弱。"]);
+  setCell("eq","美林美银","sell","美股",["mhigh","盈利驱动","美银美林研究 2026更新: 标普， AI与资本开支仍支撑,但指数涨幅较温和。","point"]);
+  setCell("eq","美林美银","sell","新兴/亚洲",["mhigh","美元弱，新兴市场顺风","美银美林研究: 美元走弱、利率下降与低油价为新兴市场提供顺风。","up"]);
+  setCell("eq","美林美银","sell","中国市场",["mhigh","GDP，上修","美银美林研究: 中国2026年GDP预期上修, 贸易与刺激政策改善, 风险偏上行。","up"]);
+  setCell("ficc","美林美银","sell","10年美债",["neutral","中性","美银美林研究: 年美债2026年底4.-, 风险偏下行。"]);
+  setCell("ficc","美林美银","sell","原油",["mlow","低油价顺风","美银美林研究: 低油价被列为新兴市场顺风之一, 油价口径维持偏弱。"]);
 
-  setCell("eq","高盛","sell","美股",["mhigh","标普7600","Goldman Sachs Research 2026更新: 标普500年末目标7,600, 仍看好盈利驱动但回报较2025放缓。","point"]);
-  setCell("eq","高盛","sell","欧股",["mhigh","欧元区改善","Goldman Sachs Research: 预计欧元区2026好于2025, 但结构性阻力仍在。","up"]);
-  setCell("eq","高盛","sell","日本市场",["mhigh","基本面稳健","Goldman Sachs Research: 日本经济2026预计稳健增长, 国内需求支撑。","up"]);
-  setCell("ficc","高盛","sell","欧元",["mhigh","美元下行","Goldman Sachs Research: 2026美元下行压力延续, 非美元货币受益。"]);
-  setCell("ficc","高盛","sell","人民币",["mhigh","美元弱支撑","Goldman Sachs Research: 美元下行叠加贸易顺差, 人民币偏强。"]);
+  setCell("eq","高盛","sell","美股",["mhigh","看好美股","高盛研究 2026更新: 标普仍看好盈利驱动但回报较2025放缓。","point"]);
+  setCell("eq","高盛","sell","欧股",["mhigh","欧元区改善","高盛研究: 预计欧元区2026好于2025, 但结构性阻力仍在。","up"]);
+  setCell("eq","高盛","sell","日本市场",["mhigh","基本面稳健","高盛研究: 日本经济2026预计稳健国内需求支撑。","up"]);
+  setCell("ficc","高盛","sell","欧元",["mhigh","美元下行","高盛研究: 2026美元下行压力延续, 非美元货币受益。"]);
+  setCell("ficc","高盛","sell","人民币",["mhigh","美元弱支撑","高盛研究: 美元下行叠加贸易顺差, 人民币偏强。"]);
 
-  setCell("eq","瑞银","buy","美股",["high","标普7900","UBS CIO 5月更新: 美股仍有中期上行空间, 标普500年末目标7,900, EPS增长支撑。","point"]);
-  setCell("eq","瑞银","buy","欧股",["mhigh","精选欧洲","UBS CIO: 市场领导力有望扩散, 欧洲医疗、IT、工业和可选消费存在机会。","up"]);
-  setCell("eq","瑞银","buy","新兴/亚洲",["mhigh","EM与亚洲机会","UBS CIO: 建议在日本、中国及更广泛新兴市场中提升地域分散。","up"]);
-  setCell("eq","瑞银","buy","中国市场",["mhigh","中国科技机会","UBS CIO: 中国科技与中国股票被列入偏好的地域与主题分散方向。","down"]);
-  setCell("eq","瑞银","buy","日本市场",["mhigh","日本机会","UBS CIO: 日本被列为偏好的股票市场之一, 用于分散美股集中度。","up"]);
-  setCell("ficc","瑞银","buy","10年美债",["mhigh","中短债有吸引力","UBS CIO: 短中久期优质债券风险回报具吸引力, 可平滑组合波动。","down"]);
-  setCell("ficc","瑞银","buy","原油",["neutral","油价风险可控","UBS CIO: 油价仍是宏观风险, 但基准情形下可控制在不触发增长冲击的范围。","down"]);
-  setCell("ficc","瑞银","buy","黄金",["mhigh","黄金/商品对冲","UBS CIO: 黄金和广义商品可作为通胀与地缘风险对冲。"]);
+  setCell("eq","瑞银","buy","美股",["high","看好美股","瑞银投资总监办公室 5月更新: 美股仍有中期上行空间, 标普。","point"]);
+  setCell("eq","瑞银","buy","欧股",["mhigh","精选欧洲","瑞银投资总监办公室: 市场领导力有望扩散, 欧洲医疗、信息科技、工业和可选消费存在机会。","up"]);
+  setCell("eq","瑞银","buy","新兴/亚洲",["mhigh","新兴市场与亚洲机会","瑞银投资总监办公室: 建议在日本、中国及更广泛新兴市场中提升地域分散。","up"]);
+  setCell("eq","瑞银","buy","中国市场",["mhigh","中国科技机会","瑞银投资总监办公室: 中国科技与中国股票被列入偏好的地域与主题分散方向。","down"]);
+  setCell("eq","瑞银","buy","日本市场",["mhigh","日本机会","瑞银投资总监办公室: 日本被列为偏好的股票市场之一, 用于分散美股集中度。","up"]);
+  setCell("ficc","瑞银","buy","10年美债",["mhigh","中短债有吸引力","瑞银投资总监办公室: 短中久期优质债券风险回报具吸引力, 可平滑组合波动。","down"]);
+  setCell("ficc","瑞银","buy","原油",["neutral","油价风险可控","瑞银投资总监办公室: 油价仍是宏观风险, 但基准情形下可控制在不触发增长冲击的范围。","down"]);
+  setCell("ficc","瑞银","buy","黄金",["mhigh","黄金/商品对冲","瑞银投资总监办公室: 黄金和广义商品可作为通胀与地缘风险对冲。"]);
 
-  setCell("eq","摩根士丹利","sell","美股",["high","标普8300(中期)","Morgan Stanley 2026中期展望: 偏好股票和美国资产, 标普500中期目标8,300, 盈利增长支撑。","point"]);
-  setCell("eq","摩根士丹利","sell","欧股",["mlow","欧洲顺风较弱","Morgan Stanley Research: 欧洲增长温和且结构性挑战仍在, 相对美股缺少同等顺风。","down"]);
-  setCell("eq","摩根士丹利","sell","新兴/亚洲",["neutral","不及美股顺风","Morgan Stanley Research: 新兴市场缺少推动美股的同等政策与盈利顺风。"]);
-  setCell("eq","摩根士丹利","sell","中国市场",["mlow","慢再通胀拖累","Morgan Stanley Research: 中国股票受慢再通胀进展拖累。","down"]);
-  setCell("eq","摩根士丹利","sell","日本市场",["mhigh","改革支撑","Morgan Stanley Research: 日本股市受财政与监管改革、国内资金流入支持。","up"]);
-  setCell("ficc","摩根士丹利","sell","10年美债",["neutral","年末略高4%","Morgan Stanley Research: 美债收益率上半年随降息下行, 年末回到略高于4%。"]);
-  setCell("ficc","摩根士丹利","sell","黄金",["high","仍强势","Morgan Stanley Research: 金价在2026年预计保持强势。","up"]);
+  setCell("eq","摩根士丹利","sell","美股",["high","中期偏多","摩根士丹利 2026中期展望: 偏好股票和美国资产, 标普中期盈利增长支撑。","point"]);
+  setCell("eq","摩根士丹利","sell","欧股",["mlow","欧洲顺风较弱","摩根士丹利研究: 欧洲增长温和且结构性挑战仍在, 相对美股缺少同等顺风。","down"]);
+  setCell("eq","摩根士丹利","sell","新兴/亚洲",["neutral","不及美股顺风","摩根士丹利研究: 新兴市场缺少推动美股的同等政策与盈利顺风。"]);
+  setCell("eq","摩根士丹利","sell","中国市场",["mlow","慢再通胀拖累","摩根士丹利研究: 中国股票受慢再通胀进展拖累。","down"]);
+  setCell("eq","摩根士丹利","sell","日本市场",["mhigh","改革支撑","摩根士丹利研究: 日本股市受财政与监管改革、国内资金流入支持。","up"]);
+  setCell("ficc","摩根士丹利","sell","10年美债",["neutral","中性","摩根士丹利研究:美债收益率上半年随降息下行,年末小幅回升、整体区间波动。"]);
+  setCell("ficc","摩根士丹利","sell","黄金",["high","仍强势","摩根士丹利研究: 金价在2026年预计保持强势。","up"]);
 
-  setCell("eq","德意志","sell","美股",["high","股市仍向上","Deutsche Bank/Private Bank 2026更新: 股票虽有回撤但仍有上行路径, 盈利前景支持。"]);
-  setCell("eq","德意志","sell","欧股",["mhigh","德国财政支撑","Deutsche Bank: 欧元区受德国财政刺激支持, 增长接近潜在水平。","up"]);
-  setCell("eq","德意志","sell","中国市场",["mhigh","政策支持行业","Deutsche Bank: 中国政策将继续支持战略产业与居民部门。","up"]);
-  setCell("eq","德意志","sell","日本市场",["mhigh","亲增长政策","Deutsche Bank: 日本亲增长政策有助维持经济活动。","up"]);
-  setCell("ficc","德意志","sell","原油",["mlow","供应充裕,短冲击","Deutsche Bank: 原油基本面供应充裕, 但短期价格尖峰仍可能出现。"]);
-  setCell("ficc","德意志","sell","黄金",["high","避险价值上升","Deutsche Bank: 中东事件强化黄金配置理由。","up"]);
+  setCell("eq","德意志","sell","美股",["high","股市仍向上","德意志银行私行 2026更新: 股票虽有回撤但仍有上行路径, 盈利前景支持。"]);
+  setCell("eq","德意志","sell","欧股",["mhigh","德国财政支撑","德意志银行: 欧元区受德国财政刺激支持, 增长接近潜在水平。","up"]);
+  setCell("eq","德意志","sell","中国市场",["mhigh","政策支持行业","德意志银行: 中国政策将继续支持战略产业与居民部门。","up"]);
+  setCell("eq","德意志","sell","日本市场",["mhigh","亲增长政策","德意志银行: 日本亲增长政策有助维持经济活动。","up"]);
+  setCell("ficc","德意志","sell","原油",["mlow","供应充裕，短冲击","德意志银行: 原油基本面供应充裕, 但短期价格尖峰仍可能出现。"]);
+  setCell("ficc","德意志","sell","黄金",["high","避险价值上","德意志银行: 中东事件强化黄金配置理由。","up"]);
 
-  setCell("eq","摩根大通","buy","美股",["high","AI+盈利机会","J.P. Morgan Private Bank 2026中期展望: AI资本开支与盈利韧性继续创造股票机会。","up"]);
-  setCell("eq","摩根大通","buy","欧股",["mhigh","防务/资源亮点","J.P. Morgan Private Bank: 欧洲防务和自然资源股票已显著上涨, 仍属全球分化机会。"]);
-  setCell("eq","摩根大通","buy","新兴/亚洲",["mhigh","全球分化机会","J.P. Morgan Private Bank: 全球碎片化和AI周期下, 需扩展投资工具并寻找区域机会。","up"]);
-  setCell("ficc","摩根大通","buy","黄金",["high","黄金仍值得看","J.P. Morgan Private Bank 2026中期展望: 在股票机会之外, 仍提示投资者关注黄金。","up"]);
+  setCell("eq","摩根大通","buy","美股",["high","AI与盈利机会","摩根大通私行 2026中期展望: AI资本开支与盈利韧性继续创造股票机会。","up"]);
+  setCell("eq","摩根大通","buy","欧股",["mhigh","防务/资源亮点","摩根大通私行: 欧洲防务和自然资源股票已显著仍属全球分化机会。"]);
+  setCell("eq","摩根大通","buy","新兴/亚洲",["mhigh","全球分化机会","摩根大通私行: 全球碎片化和AI周期下, 需扩展投资工具并寻找区域机会。","up"]);
+  setCell("ficc","摩根大通","buy","黄金",["high","黄金仍值得","摩根大通私行 2026中期展望: 在股票机会之外, 仍提示投资者关注黄金。","up"]);
 
-  setCell("eq","麦格理","sell","美股",["mhigh","全球股市上行","Macquarie 2026展望: 关税冲击消退、政策转向宽松和工业生产恢复, 全球股市有望上行。","up"]);
-  setCell("eq","麦格理","sell","欧股",["mhigh","复苏带动","Macquarie 2026展望: 宏观政策刺激和全球工业恢复可支撑风险资产。"]);
-  setCell("eq","麦格理","sell","新兴/亚洲",["neutral","分化选择","Macquarie 2026展望: 商品和AI主题分化加大, 需精选暴露。","up"]);
-  setCell("ficc","麦格理","sell","黄金",["mhigh","贵金属强势但需精选","Macquarie Asset Management: 货币贬值和地缘风险推动贵金属强势, 但需管理商品暴露。","up"]);
-  setCell("ficc","麦格理","sell","原油",["mlow","供需偏弱","Macquarie Asset Management: 油价受供应过剩与消费增长疲弱拖累。"]);
+  setCell("eq","麦格理","sell","美股",["mhigh","全球股市上行","麦格理 2026展望: 关税冲击消退、政策转向宽松和工业生产恢复, 全球股市有望上行。","up"]);
+  setCell("eq","麦格理","sell","欧股",["mhigh","复苏带动","麦格理 2026展望: 宏观政策刺激和全球工业恢复可支撑风险资产。"]);
+  setCell("eq","麦格理","sell","新兴/亚洲",["neutral","分化选择","麦格理 2026展望: 商品和AI主题分化加大, 需精选暴露。","up"]);
+  setCell("ficc","麦格理","sell","黄金",["mhigh","贵金属强势但需精选","麦格理资管: 货币贬值和地缘风险推动贵金属强势, 但需管理商品暴露。","up"]);
+  setCell("ficc","麦格理","sell","原油",["mlow","供需偏弱","麦格理资管: 油价受供应过剩与消费增长疲弱拖累。"]);
 
-  setCell("eq","巴克莱","sell","美股",["high","标普7650","Barclays 2026年3月上调标普500年末目标至7,650, 看好科技盈利与经济韧性。","point"]);
-  setCell("eq","巴克莱","sell","欧股",["neutral","相对美股偏弱","Barclays公开转述: 美国名义增长与科技引擎更强, 欧股相对美股吸引力有限。","down"]);
-  setCell("eq","巴克莱","sell","中国市场",["neutral","待观察","Barclays公开转述: 主要上修集中在美股, 中国市场未见明确公开上调。","down"]);
+  setCell("eq","巴克莱","sell","美股",["high","看好美股","巴克莱 2026年3月上调标普年末目标看好科技盈利与经济韧性。","point"]);
+  setCell("eq","巴克莱","sell","欧股",["neutral","相对美股偏弱","巴克莱: 美国名义增长与科技引擎更强, 欧股相对美股吸引力有限。","down"]);
+  setCell("eq","巴克莱","sell","中国市场",["neutral","待观察","巴克莱: 主要上修集中在美股, 中国市场未见明确公开上调。","down"]);
 
-  setCell("eq","星展","buy","美股",["high","加码美科技","DBS CIO 4Q25/2026观点: 加码美国科技, AI投资支撑盈利动能。","up"]);
-  setCell("eq","星展","buy","欧股",["neutral","降至中性","DBS CIO: 为增配美国科技和亚洲除日本, 将欧洲调至中性。","down"]);
-  setCell("eq","星展","buy","新兴/亚洲",["high","亚洲除日高配","DBS CIO: 亚洲除日本估值折价且2026盈利增长预期强, 增配AxJ。","up"]);
-  setCell("eq","星展","buy","中国市场",["high","中国高配","DBS CIO: 亚洲除日本中国、印度、新加坡、印尼为高配国家。","up"]);
-  setCell("eq","星展","buy","日本市场",["mlow","日本低配","DBS CIO: 短期将日本降至低配。","down"]);
-  setCell("ficc","星展","buy","10年美债",["mlow","慎对超长债","DBS CIO: 对超长久期政府债维持谨慎, 更偏好IG信用。","down"]);
+  setCell("eq","星展","buy","美股",["high","加码美科技","星展投资总监办公室 2026年四季度观点: 加码美国科技, AI投资支撑盈利动能。","up"]);
+  setCell("eq","星展","buy","欧股",["neutral","降至中性","星展投资总监办公室: 为增配美国科技和亚洲除日本, 将欧洲调至中性。","down"]);
+  setCell("eq","星展","buy","新兴/亚洲",["high","亚洲除日高配","星展投资总监办公室: 亚洲除日本估值折价且2026盈利增长预期强, 增配亚洲除日本。","up"]);
+  setCell("eq","星展","buy","中国市场",["high","中国高配","星展投资总监办公室: 亚洲除日本中国、印度、新加坡、印尼为高配国家。","up"]);
+  setCell("eq","星展","buy","日本市场",["mlow","日本低配","星展投资总监办公室: 短期将日本降至低配。","down"]);
+  setCell("ficc","星展","buy","10年美债",["mlow","慎对超长债","星展投资总监办公室: 对超长久期政府债维持谨慎, 更偏好投资级信用。","down"]);
 
-  setCell("eq","汇丰","buy","美股",["high","超配美股","HSBC Private Bank Q2 2026: 维持超配全球股票, 偏好美国和亚洲。"]);
-  setCell("eq","汇丰","buy","欧股",["mhigh","AI扩散受益","HSBC Private Bank: 欧洲也受益于AI采用, 但配置偏好仍以美国和亚洲为主。","up"]);
-  setCell("eq","汇丰","buy","新兴/亚洲",["high","增配亚洲","HSBC Private Bank Q2 2026: 逐步加大亚洲配置, 估值有吸引力且创新生态活跃。","up"]);
-  setCell("eq","汇丰","buy","中国市场",["high","中国创新/估值","HSBC Private Bank: 亚洲创新与估值吸引力支撑中国相关机会。"]);
-  setCell("eq","汇丰","buy","日本市场",["mhigh","亚洲杠铃一端","HSBC Private Bank此前建议通过中国、日本、韩国获取AI与治理改革机会。"]);
-  setCell("ficc","汇丰","buy","黄金",["high","超配尾部对冲","HSBC Private Bank Q2 2026: 超配黄金作为尾部风险对冲。","up"]);
+  setCell("eq","汇丰","buy","美股",["high","超配美股","汇丰 私行 2026年二季度: 维持超配全球股票, 偏好美国和亚洲。"]);
+  setCell("eq","汇丰","buy","欧股",["mhigh","AI扩散受益","汇丰 私行: 欧洲也受益于AI采用, 但配置偏好仍以美国和亚洲为主。","up"]);
+  setCell("eq","汇丰","buy","新兴/亚洲",["high","增配亚洲","汇丰 私行 2026年二季度: 逐步加大亚洲配置, 估值有吸引力且创新生态活跃。","up"]);
+  setCell("eq","汇丰","buy","中国市场",["high","中国创新/估值","汇丰 私行: 亚洲创新与估值吸引力支撑中国相关机会。"]);
+  setCell("eq","汇丰","buy","日本市场",["mhigh","亚洲杠铃一端","汇丰 私行此前建议通过中国、日本、韩国获取AI与治理改革机会。"]);
+  setCell("ficc","汇丰","buy","黄金",["high","超配尾部对冲","汇丰 私行 2026年二季度: 超配黄金作为尾部风险对冲。","up"]);
 
-  setCell("eq","渣打","buy","美股",["high","美股领涨","Standard Chartered 2026展望: 风险资产表现良好, 股市涨幅由美国和亚洲除日本领衔。"]);
-  setCell("eq","渣打","buy","新兴/亚洲",["high","亚洲除日领涨","Standard Chartered 2026展望: 亚洲除日本与美国为股市主要增长来源。"]);
-  setCell("eq","渣打","buy","日本市场",["mlow","日本低配","Standard Chartered Wealth Insights: 日本股票低配, 反映2026盈利增长温和。"]);
-  setCell("ficc","渣打","buy","原油",["neutral","WTI约60","Standard Chartered Wealth Insights: WTI 12个月约60美元/桶。"]);
-  setCell("ficc","渣打","buy","黄金",["high","黄金4800","Standard Chartered 2026展望: 预计黄金2026年触及4,800美元/盎司。"]);
+  setCell("eq","渣打","buy","美股",["high","超配美股","渣打《全球市场展望》(2026-05-22): 维持超配全球股票与美国股票, 盈利增长与AI趋势支撑, 但建议跨地区和行业分散配置。",null,"2026-05-22"]);
+  setCell("eq","渣打","buy","欧股",["neutral","欧股转核心","渣打《全球市场展望》(2026-05-22): 5月5日将欧元区股票由低配上调至核心/中性, 估值不高与德国财政支出提供支持, 但油价和贸易政策仍是风险。","up","2026-05-22"]);
+  setCell("eq","渣打","buy","新兴/亚洲",["neutral","亚除日转核心","渣打《全球市场展望》(2026-05-22): 5月5日将亚洲除日本股票由超配下调至核心/中性, 从年初强势表现中获利再平衡; 亚洲内部仍偏好中国内地、印度及台湾。","down","2026-05-22"]);
+  setCell("eq","渣打","buy","中国市场",["high","超配中国/恒生科技指数","渣打《金融市场周报》(2026-05-29): 在亚洲除日本中仍超配中国股票, 预期恒生科技指数受长期结构性利好支持; 南向资金流入显示内地投资者信心。","up","2026-05-29"]);
+  setCell("eq","渣打","buy","日本市场",["neutral","日本转核心","渣打《全球市场展望》(2026-05-22): 日本股票由低配转为核心/中性, 估值合理且股息/回购增加, 风险为日圆走强与美国贸易政策。","up","2026-05-22"]);
+  setCell("ficc","渣打","buy","10年美债",["mlow","偏低配","渣打《全球市场展望》(2026-05-22): 发达市场投资级政府债低配, 因对通胀和货币政策敏感; 美国年期国债收益率%-。","down","2026-05-22"]);
+  setCell("ficc","渣打","buy","欧元",["neutral","中性","渣打《全球市场展望》(2026-05-22): 欧元兑美元; 欧央行偏鹰与经常账盈余支撑, 但能源供应风险使其偏区间波动。",null,"2026-05-22"]);
+  setCell("ficc","渣打","buy","人民币",["mhigh","看好人民币","渣打《全球市场展望》(2026-05-22):看淡美元兑离岸人民币,中国汇率机制与政策沟通支持离岸人民币走强。","up","2026-05-22"]);
+  setCell("ficc","渣打","buy","日元",["neutral","中性","渣打《全球市场展望》(2026-05-22): 美元兑日圆; 上方干预风险和日本收益率上升支持日圆, 但高油价与谨慎央行限制升势。",null,"2026-05-22"]);
+  setCell("ficc","渣打","buy","原油",["mhigh","谨慎偏多","渣打《全球市场展望》(2026-05-22): 纽油/桶、/桶; 霍尔木兹相关供应风险抬升短期油价。","up","2026-05-22"]);
+  setCell("ficc","渣打","buy","黄金",["high","黄金","渣打《全球市场展望》(2026-05-22): 维持超配黄金, 黄金/盎司; 央行需求、滞胀对冲和分散美元风险支持长期上行。","point","2026-05-22"]);
 
-  setCell("eq","贝莱德","buy","美股",["high","高配美股/AI","BlackRock Investment Institute Q2 2026: 高配美股, AI资本开支继续支撑增长和盈利。","up"]);
-  setCell("eq","贝莱德","buy","新兴/亚洲",["mhigh","高配新兴精选","BlackRock Investment Institute Q2 2026: 高配新兴市场股票但保持选择性, AI受益者和商品出口国受益。","up"]);
-  setCell("eq","贝莱德","buy","中国市场",["neutral","中性,看AI自动化","BlackRock Investment Institute: 中国维持中性, 贸易关系趋稳但地产和老龄化约束仍在, 看好AI/自动化/电力板块。"]);
-  setCell("eq","贝莱德","buy","日本市场",["neutral","日本中性","BlackRock Investment Institute: 日本中性, 进口能源暴露可能侵蚀此前涨幅。","down"]);
-  setCell("ficc","贝莱德","buy","10年美债",["mlow","低配长债","BlackRock Investment Institute Q2 2026: 低配长期美债, 其传统组合缓冲作用下降。"]);
-  setCell("ficc","贝莱德","buy","黄金",["neutral","对冲效果有限","BlackRock Investment Institute: 在近期冲击中黄金也未提供有效分散, 建议寻找更特异的回报来源。","down"]);
+  setCell("eq","贝莱德","buy","美股",["high","高配美股/AI","贝莱德投资研究院 2026年二季度: 高配美股, AI资本开支继续支撑增长和盈利。","up"]);
+  setCell("eq","贝莱德","buy","新兴/亚洲",["mhigh","高配新兴精选","贝莱德投资研究院 2026年二季度: 高配新兴市场股票但保持选择性, AI受益者和商品出口国受益。","up"]);
+  setCell("eq","贝莱德","buy","中国市场",["neutral","中性，看AI自动化","贝莱德投资研究院: 中国维持中性, 贸易关系趋稳但地产和老龄化约束仍在, 看好AI/自动化/电力板块。"]);
+  setCell("eq","贝莱德","buy","日本市场",["neutral","日本中性","贝莱德投资研究院: 日本中性, 进口能源暴露可能侵蚀此前涨幅。","down"]);
+  setCell("ficc","贝莱德","buy","10年美债",["mlow","低配长债","贝莱德投资研究院 2026年二季度: 低配长期美债, 其传统组合缓冲作用下降。"]);
+  setCell("ficc","贝莱德","buy","黄金",["neutral","对冲效果有限","贝莱德投资研究院: 在近期冲击中黄金也未提供有效分散, 建议寻找更特异的回报来源。","down"]);
+
+  // 恒生银行《第二季度投资展望》2026-03-31(财富管理首席投资总监,买方)
+  setCell("eq","恒生银行","buy","美股",["neutral","中性·增长防守平衡","恒生银行《第二季度投资展望》(2026-03-31): 美国股市中性(●●)。美股板块分化或更明显, 增长股聚焦半导体、云端基建和网络安全, 同时增持电力和基建等传统实体资产板块。",null,"2026-03-31"]);
+  setCell("eq","恒生银行","buy","欧股",["neutral","中性·能源压估值","恒生银行《第二季度投资展望》(2026-03-31): 欧洲股市中性(●●)。能源及电力价格显著上升下, 欧洲央行或需以加息应对通胀, 不利欧股估值。",null,"2026-03-31"]);
+  setCell("eq","恒生银行","buy","新兴/亚洲",["high","正面·亚股回调机会","恒生银行《第二季度投资展望》(2026-03-31): 亚洲股市正面(●●●)。亚股3月受高油价拖累后的回调带来机会, 若中东局势缓和, 南韩、日本等科技出口市场有望反弹。",null,"2026-03-31"]);
+  setCell("eq","恒生银行","buy","中国市场",["neutral","中性·AI商业化催化","恒生银行《第二季度投资展望》(2026-03-31): 内地及香港股市中性(●●)。中美谈判和高油价左右港股与A股, 但中资科技板块有望受惠AI商业化加速。",null,"2026-03-31"]);
+  setCell("eq","恒生银行","buy","日本市场",["na","无单列评级","恒生银行《第二季度投资展望》(2026-03-31)未单列日本股市评级; 仅在亚洲股市正面观点中提及日本等科技出口市场若中东缓和有望反弹。",null,"2026-03-31"]);
+  setCell("ficc","恒生银行","buy","10年美债",["neutral","中性·美债避险修复","恒生银行《第二季度投资展望》(2026-03-31): 已发展国家主权债中性(●●)。油价推升美债息多属短期反应, 若未来增长受压, 美债将重新发挥避险功能; 部署偏中年期高评级美元债。",null,"2026-03-31"]);
+  setCell("ficc","恒生银行","buy","欧元",["neutral","欧元中线支撑","恒生银行《第二季度投资展望》(2026-03-31): 欧元受欧央行可能加息和欧盟贸易前景改善支撑, 但能源进口依赖和避险美元需求限制上行空间。",null,"2026-03-31"]);
+  setCell("ficc","恒生银行","buy","人民币",["na","无预测","恒生银行《第二季度投资展望》(2026-03-31)外汇专题未给人民币明确展望。",null,"2026-03-31"]);
+  setCell("ficc","恒生银行","buy","日元",["na","无预测","恒生银行《第二季度投资展望》(2026-03-31)外汇专题未给日元明确展望。",null,"2026-03-31"]);
+  setCell("ficc","恒生银行","buy","原油",["neutral","油价驱动通胀波动","恒生银行《第二季度投资展望》(2026-03-31): 中东风险推高油价和通胀担忧, 第二季配置聚焦抗通胀、控波动; 未给原油点位。",null,"2026-03-31"]);
+  setCell("ficc","恒生银行","buy","黄金",["mhigh","黄金-吸引","恒生银行《第二季度投资展望》(2026-03-31): 黄金短线或反复, 但中长期分散美元与美国财政风险的价值仍在; 金价回调-区间具吸引力。",null,"2026-03-31"]);
+  setCell("ficc","恒生银行","buy","加密货币",["na","无预测","恒生银行《第二季度投资展望》(2026-03-31)未覆盖加密货币。",null,"2026-03-31"]);
 }
 applyLatestSnapshot();
+
+// ===== 重写FICC等碎片化观点为清晰中文逻辑(同步基线与本期) =====
+function setBoth(view,firm,side,asset,cell){
+  setCell(view,firm,side,asset,cell);
+  const r=BASE_DATA[view].rows.find(x=>x.f===firm&&x.side===side),ci=BASE_DATA[view].cols.indexOf(asset);
+  if(r&&ci>=0)r.c[ci]=cell.slice();
+}
+  setBoth("eq","美林美银","sell","欧股",["neutral","中性","美银美林研究:欧股估值已基本修复至合理水平,缺乏进一步上行催化,维持中性。"]);
+  setBoth("eq","高盛","sell","新兴/亚洲",["high","看好新兴","高盛研究:看好新兴市场股票,美元走弱与盈利改善提供支撑,相对发达市场更具吸引力。"]);
+  setBoth("eq","高盛","sell","中国市场",["mhigh","中性偏乐观","高盛研究:对中国股票中性偏乐观,盈利与政策温和改善,但结构性阻力仍在。"]);
+  setBoth("eq","德意志","sell","新兴/亚洲",["neutral","中性","德意志银行:对新兴/亚洲股票维持中性,需关注美国贸易政策与区域增长分化。"]);
+  setBoth("ficc","美林美银","sell","10年美债",["neutral","中性","美银美林研究:预计美债收益率年底前小幅下行,利率风险偏向下行,久期略偏低配。"]);
+  setBoth("ficc","高盛","sell","10年美债",["neutral","中性","高盛研究:对美债维持中性,降息路径与通胀僵持令收益率区间波动。"]);
+  setBoth("ficc","高盛","sell","日元",["neutral","中性","高盛研究:对日元中性,日本货币政策正常化与美元走势相互拉锯。"]);
+  setBoth("ficc","高盛","sell","原油",["low","看空","高盛研究:看空油价,供应充裕而需求温和,油价中枢承压。"]);
+  setBoth("ficc","高盛","sell","黄金",["high","看好","高盛研究:看好黄金,央行购金与降息预期支撑金价中长期上行。"]);
+  setBoth("ficc","瑞银","buy","欧元",["neutral","中性","瑞银投资总监办公室:对欧元中性,欧美利差与增长差异令汇价区间震荡。"]);
+  setBoth("ficc","瑞银","buy","人民币",["mhigh","看好人民币","瑞银投资总监办公室:看好人民币,在购买力平价上仍偏低估,美元走弱带来升值空间。"]);
+  setBoth("ficc","瑞银","buy","日元",["mhigh","看好日元","瑞银投资总监办公室:看好日元,日本收益率逐步上升、估值偏低,预期对美元回升。"]);
+  setBoth("ficc","瑞银","buy","加密货币",["mhigh","少量配置","瑞银投资总监办公室:建议少量配置数字资产作为分散工具,但波动较高、需控制仓位。"]);
+  setBoth("ficc","摩根士丹利","sell","欧元",["neutral","中性","摩根士丹利研究:对欧元中性,缺乏明确方向性驱动,预计区间波动。"]);
+  setBoth("ficc","摩根士丹利","sell","人民币",["neutral","中性","摩根士丹利研究:对人民币中性,贸易与资本流动大体平衡。"]);
+  setBoth("ficc","摩根士丹利","sell","日元",["mhigh","看好日元","摩根士丹利研究:偏好日元,日本收益率上行与干预风险支撑,预期对美元走强。"]);
+  setBoth("ficc","摩根士丹利","sell","原油",["mlow","偏软","摩根士丹利研究:油价偏软,供应宽松压制价格中枢。"]);
+  setBoth("ficc","德意志","sell","10年美债",["neutral","中性","德意志银行:对美债中性,收益率随降息温和下行后趋于平稳。"]);
+  setBoth("ficc","德意志","sell","欧元",["neutral","中性","德意志银行:对欧元中性,欧元区增长接近潜在水平但缺乏超额驱动。"]);
+  setBoth("ficc","德意志","sell","人民币",["neutral","中性","德意志银行:对人民币中性,政策以维稳为主。"]);
+  setBoth("ficc","德意志","sell","日元",["mhigh","看好日元","德意志银行:偏好日元,货币政策正常化推动其对美元回升。"]);
+  setBoth("ficc","摩根大通","buy","10年美债",["mhigh","偏乐观","摩根大通私行:对债券偏乐观,建议锁定较高票息、把握降息周期带来的资本利得机会。"]);
+  setBoth("ficc","麦格理","sell","10年美债",["mlow","偏低配","麦格理:对长久期美债偏低配,收益率上行风险与财政供给压力仍在。"]);
+  setBoth("ficc","巴克莱","sell","欧元",["neutral","中性","巴克莱:对欧元中性,预计区间波动。"]);
+  setBoth("ficc","星展","buy","欧元",["neutral","中性","星展投资总监办公室:对欧元中性,欧元区温和复苏但美元韧性犹存。"]);
+  setBoth("ficc","星展","buy","人民币",["neutral","中性","星展投资总监办公室:对人民币中性,大体稳定、略偏升值。"]);
+  setBoth("ficc","星展","buy","日元",["mhigh","看好日元","星展投资总监办公室:偏好日元,预期对美元逐步走强。"]);
+  setBoth("ficc","星展","buy","原油",["mhigh","谨慎偏多","星展投资总监办公室:对原油谨慎偏多,需求改善与地缘风险支撑油价。"]);
+  setBoth("ficc","汇丰","buy","日元",["mhigh","看好日元","汇丰私行:偏好日元,预期对美元回升,可为组合提供分散。"]);
+  setBoth("ficc","贝莱德","buy","欧元",["neutral","中立","贝莱德投资研究院:对欧元中性,欧美政策与增长相对平衡。"]);
+  setBoth("ficc","贝莱德","buy","日元",["mhigh","乐观","贝莱德投资研究院:对日元乐观,日本货币政策正常化支撑其升值。"]);
+  setBoth("ficc","渣打","buy","10年美债",["mlow","低配长债","渣打《全球市场展望》(2026-05-22):发达市场投资级政府债低配,因对通胀和货币政策敏感;偏好聚焦较短久期债券以控制利率风险。",null,"2026-05-22"]);
+  setBoth("ficc","渣打","buy","欧元",["neutral","中性","渣打《全球市场展望》(2026-05-22):对欧元中性,欧央行偏鹰与经常账盈余提供支撑,但能源供应风险使其区间波动。",null,"2026-05-22"]);
+  setBoth("ficc","渣打","buy","日元",["neutral","中性偏多","渣打《全球市场展望》(2026-05-22):对日元中性偏多,干预风险与日本收益率上升支撑日元,但高油价与谨慎央行限制升势。",null,"2026-05-22"]);
+  setBoth("ficc","渣打","buy","原油",["mhigh","短期看多","渣打《全球市场展望》(2026-05-22):短期看多油价,霍尔木兹海峡相关供应风险抬升近月油价,但中长期料重返供应过剩。",null,"2026-05-22"]);
+  setBoth("ficc","渣打","buy","黄金",["high","超配黄金","渣打《全球市场展望》(2026-05-22):维持超配黄金,央行需求、滞胀对冲与分散美元风险支撑其长期上行。",null,"2026-05-22"]);
+  setBoth("ficc","渣打","buy","加密货币",["high","数字资产","渣打《全球市场展望》(2026-05-22):基础+组合在另类资产中配置数字资产,看好其长期采用前景。",null,"2026-05-22"]);
+  setBoth("ficc","恒生银行","buy","黄金",["mhigh","中长期看好","恒生银行《第二季度投资展望》(2026-03-31):黄金短线或反复,但中长期分散美元与美国财政风险的价值仍在,回调区间具吸引力。",null,"2026-03-31"]);
+
 
 let curView="eq",curSide="all",curQuery="";
 const SNAP="2026-06-01";
 const API_KEY="7a4b3b43371a43e8a0376a4c949d2bcc";
-const STORAGE={cache:"td_market_cache_v1",chart:"td_chart_cache_v1"};
+const STORAGE={cache:"td_market_cache_v1",chart:"td_chart_cache_v3"};
+const STATS_STORE="td_refstats_v3";
 let latestMarketCache=null;
+// 行情行的 MTD/YTD(联网计算)
+const MKT={mtd:{eq:Array(5).fill("—"),ficc:Array(7).fill("—")},ytd:{eq:Array(5).fill("—"),ficc:Array(7).fill("—")}};
+// 各机构当前观点的“发表日期”(报告期,非采集日期)。待核=暂未核实到确切日期
+const PUB={
+ "美林美银":"2025-12","高盛":"2025-11","瑞银":"2026-05","摩根士丹利":"2025-11",
+ "德意志":"2025-12","摩根大通":"2026-05","麦格理":"2025-12","巴克莱":"2026-03",
+ "星展":"2025-10","汇丰":"2026-04","渣打":"2026-05-22","贝莱德":"2026-04",
+ "恒生银行":"2026-03-31"
+};
+function pubText(firm,cell){const p=cell?.[4]||PUB[firm];return p?p:"待核";}
+function colNum(s){const t=String(s);const cls=t[0]==="-"?"dn":(t[0]==="+"?"up":"");return `<span class="${cls}">${t}</span>`;}
+function mtdYtdHtml(view,ci){const m=MKT.mtd[view][ci],y=MKT.ytd[view][ci];if((m==="—"||m==null)&&(y==="—"||y==null))return "";return `M ${colNum(m)} · Y ${colNum(y)}`;}
 const SOURCE_LINKS=[
   ["BofA Global Research","Bank of America Newsroom","https://newsroom.bankofamerica.com/content/newsroom/press-releases/2025/12/bofa-global-research-forecasts-stronger-than-expected-economic-g.html"],
   ["Goldman Sachs Research","Goldman Sachs 2026 Outlooks","https://www.goldmansachs.com/insights/outlooks/2026-outlooks"],
@@ -317,21 +431,137 @@ const SOURCE_LINKS=[
   ["Macquarie 2026","Macquarie 2026 Global Economic and Market Outlook","https://www.macquarie.com/au/en/insights/2026-global-economic-and-market-outlook.html"],
   ["Macquarie Asset Management","Macquarie Outlook 2026","https://www.macquarie.com/au/en/about/company/macquarie-asset-management/individual-investor/insights/outlooks/2026/equities.html"],
   ["Barclays","Barclays markets coverage","https://www.reuters.com/markets/"],
-  ["DBS CIO","DBS CIO Insights 4Q25","https://www.dbs.com.sg/treasures/aics/investment-strategy/templatedata/article/generic/data/en/CIO/102025/CIOInsights4Q25_AxJ.xml"],
-  ["HSBC Private Bank","HSBC Private Bank Q2 2026 Outlook","https://www.privatebanking.hsbc.com/wih/investments-Insights/House-views/investment-outlook-q2-2026-changing-narratives/"],
+  ["DBS CIO","DBS CIO Insights 4二季度5","https://www.dbs.com.sg/treasures/aics/investment-strategy/templatedata/article/generic/data/en/CIO/102025/CIOInsights4二季度5_亚洲除日本.xml"],
+  ["HSBC Private Bank","HSBC Private Bank 2026年二季度 Outlook","https://www.privatebanking.hsbc.com/wih/investments-Insights/House-views/investment-outlook-q2-2026-changing-narratives/"],
   ["Standard Chartered","Standard Chartered Wealth Insights","https://www.sc.com/en/personal-business-banking/wealth-insights/"],
-  ["BlackRock Investment Institute","BlackRock Investment Institute Q2 2026 Outlook","https://www.blackrock.com/corporate/insights/blackrock-investment-institute/publications/outlook"]
+  ["BlackRock Investment Institute","BlackRock Investment Institute 2026年二季度 Outlook","https://www.blackrock.com/corporate/insights/blackrock-investment-institute/publications/outlook"],
+  ["渣打《金融市场周报》","渣打《金融市场周报》2026-05-29(用户提供PDF)","https://www.sc.com/en/insights/market-views/weekly-market-view/"],
+  ["渣打《全球市场展望》","渣打《全球市场展望》2026-05-22(用户提供PDF)","https://www.sc.com/en/insights/market-views/global-market-outlook/"],
+  ["渣打《金融市场周报》","渣打《金融市场周报》2026-05-29(用户提供PDF)","https://www.sc.com/en/insights/market-views/"],
+  ["恒生银行《第二季度投资展望》","恒生银行《第二季度投资展望》2026-03-31(用户提供PDF)","https://www.hangseng.com"],
+  ["恒生银行","恒生银行观点来源","https://www.hangseng.com"]
 ];
 
 function esc(v){
   return String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
+function stripPointLabel(text,rating){
+  let s=String(text??"").trim();
+  s=s.replace(/\s*[·•]\s*(?:[$¥]?\d[\d,.]*(?:\.\d+)?\s*(?:bp|bps|%|点|美元|\/桶|\/盎司|k|K)?).*/i,"");
+  s=s.replace(/\s*(?:目标|预测|至|到|均价|年末|12个月|3个月)?\s*[$¥]?\d[\d,.]*(?:\.\d+)?\s*(?:bp|bps|%|点|美元|\/桶|\/盎司|k|K)?$/i,"");
+  s=s.replace(/\s+/g," ").trim();
+  if(!s||/^[\d\s.,$¥%+\-–—/]+$/.test(s))return RL[rating]||"观点";
+  return s;
+}
+function displayLabel(cell){
+  return stripPointLabel(cell?.[1],cell?.[0]);
+}
+function normalizeTerms(text){
+  return String(text??"")
+    .replace(/\bAI\b/gi,"人工智能")
+    .replace(/\bETF\b/gi,"交易所基金")
+    .replace(/\bCIO\b/gi,"投资总监办公室")
+    .replace(/\bGDP\b/gi,"国内生产总值")
+    .replace(/\bS&P\s*500\b/gi,"标普500")
+    .replace(/\bSPX\b/gi,"标普500")
+    .replace(/\bTOPIX\b/gi,"东证指数")
+    .replace(/\bWTI\b/gi,"西德州原油")
+    .replace(/\bBTC\b/gi,"比特币")
+    .replace(/\bUSD\b/gi,"美元")
+    .replace(/\bEUR\b/gi,"欧元")
+    .replace(/\bRMB\b/gi,"人民币")
+    .replace(/\bCNH\b/gi,"离岸人民币")
+    .replace(/\bJGB\b/gi,"日本国债")
+    .replace(/\bEM\b/gi,"新兴市场");
+}
+function removePointPhrases(text){
+  return normalizeTerms(text)
+    .replace(/^[^:：]{0,90}[：:]\s*/,"")
+    .replace(/\(?\d{4}-\d{2}-\d{2}\)?/g,"")
+    .replace(/\b\d{4}[-–]\d{4}\b/g,"")
+    .replace(/(?:目标|预测|年末|12个月|3个月|均价)\s*(?:标普500|东证指数|西德州原油|黄金|欧元兑美元|美元兑人民币|美元兑离岸人民币|美元兑日圆|美国年期国债收益率|比特币)?\s*(?:\$|美元)?\s*\d[\d,.]*(?:\.\d+)?(?:\s*[-–]\s*\d[\d,.]*(?:\.\d+)?)?\s*(?:美元\/桶|美元\/盎司|美元|点|%|bp|bps|k|K)?/g,"")
+    .replace(/(?:标普500|东证指数|西德州原油|黄金|欧元兑美元|美元兑人民币|美元兑离岸人民币|美元兑日圆|美国年期国债收益率|比特币)\s*(?:\$|美元)?\s*\d[\d,.]*(?:\.\d+)?(?:\s*[-–]\s*\d[\d,.]*(?:\.\d+)?)?\s*(?:美元\/桶|美元\/盎司|美元|点|%|bp|bps|k|K)?/g,"")
+    .replace(/(?:\$|美元)\s*\d[\d,.]*(?:\.\d+)?\s*(?:美元\/桶|美元\/盎司|美元|点|%|bp|bps|k|K)?/g,"")
+    .replace(/\d[\d,.]*(?:\.\d+)?\s*(?:美元\/桶|美元\/盎司|美元|点|bp|bps|k|K)/g,"")
+    .replace(/\s+/g," ")
+    .replace(/\s+([，。；、])/g,"$1")
+    .replace(/[，,；;]\s*。/g,"。")
+    .trim();
+}
+function conciseChineseSummary(raw){
+  let s=removePointPhrases(raw);
+  const chinese=(s.match(/[\u3400-\u9fff]/g)||[]).length;
+  const letters=(s.match(/[A-Za-z]/g)||[]).length;
+  if(chinese<12||letters>6||s.length>170)return "";
+  if(!/[。！？]$/.test(s))s+="。";
+  return s;
+}
+function stanceText(cell){
+  const label=displayLabel(cell);
+  return label&&label!=="观点"?label:(RL[cell?.[0]]||"观点");
+}
+function assetReason(asset,raw){
+  const t=String(raw||"").toLowerCase();
+  if(asset==="美股")return /ai|人工智能|earnings|盈利|capital|capex|生产率|科技/.test(t)?"核心逻辑是人工智能投入、企业盈利和资本开支仍有韧性,但估值集中和政策波动需要跟踪。":"核心逻辑是美国经济和企业盈利仍具韧性,但估值与政策波动需要跟踪。";
+  if(asset==="欧股")return /german|德国|fiscal|财政|defen|防务|valuation|估值/.test(t)?"核心逻辑是财政支出、估值修复和行业扩散提供支撑,但能源和增长风险限制弹性。":"核心逻辑是欧股具备修复空间,但增长动能和能源风险仍需观察。";
+  if(asset==="新兴/亚洲")return /dollar|美元|fed|降息|asia|emerging|新兴|亚洲|ai|人工智能/.test(t)?"核心逻辑是美元走弱、降息环境和人工智能供应链为新兴及亚洲市场提供顺风。":"核心逻辑是区域增长和估值仍有吸引力,但市场之间分化较大。";
+  if(asset==="中国市场")return /china|中国|dividend|治理|policy|政策|ai|人工智能|liquidity|流动性/.test(t)?"核心逻辑是政策支持、人工智能产业链、治理分红改善和流动性修复支撑中国股票。":"核心逻辑是中国市场有政策和估值支撑,但地产与外需压力仍需跟踪。";
+  if(asset==="日本市场")return /japan|日本|governance|治理|yen|日元|fiscal|财政/.test(t)?"核心逻辑是治理改革、财政政策和企业盈利改善支撑日本市场,日元与利率波动是主要约束。":"核心逻辑是日本市场仍有结构性改革支撑,但汇率和外部需求会影响弹性。";
+  if(asset==="10年美债")return "核心逻辑是通胀、财政供给和降息节奏共同决定收益率区间,久期风险需要谨慎管理。";
+  if(asset==="欧元")return "核心逻辑是欧央行政策、经常账和美元走势共同影响欧元,整体更偏区间波动。";
+  if(asset==="人民币")return "核心逻辑是美元走势、贸易顺差和政策沟通支撑人民币稳定,但外部风险仍需跟踪。";
+  if(asset==="日元")return "核心逻辑是日本利率正常化和干预风险支撑日元,但油价和央行节奏限制升势。";
+  if(asset==="原油")return "核心逻辑是地缘供应风险可推升短期油价,但供需宽松和增长压力限制中期空间。";
+  if(asset==="黄金")return "核心逻辑是央行购金、美元风险分散和地缘及通胀对冲需求支撑黄金配置价值。";
+  if(asset==="加密货币")return "核心逻辑是流动性改善和主流采用提高支撑数字资产,但波动较高、仓位需要控制。";
+  return "核心逻辑是该资产的配置观点已记录,后续用行情走势检验判断是否兑现。";
+}
+function reportMeaningSummary(raw){
+  const t=String(raw||"").toLowerCase();
+  if(/ai|artificial intelligence|data[- ]?centre|productivity|capex|semiconductor|cloud|人工智能|半导体|云端|生产率/.test(t)){
+    return "报告原文主要讨论人工智能投资、企业资本开支和生产率变化对经济及行业盈利的影响,并提醒相关机会仍会受估值、供应链和落地节奏制约。";
+  }
+  if(/inflation|fed|rate|yield|duration|bond|treasury|fiscal|deficit|debt|central bank|通胀|财政|收益率|降息|央行|久期/.test(t)){
+    return "报告原文主要围绕通胀走势、财政供给、央行政策和收益率变化展开,强调市场仍有机会,但利率路径和波动风险需要持续跟踪。";
+  }
+  if(/eur\/usd|usd|cny|jpy|currency|fx|exchange|dollar|greenback|汇率|美元|欧元|人民币|日元/.test(t)){
+    return "报告原文主要讨论美元与主要货币的相对走势,重点关注利差变化、政策分化、经常账和地缘事件对汇率波动的影响。";
+  }
+  if(/gold|precious|debasement|reserve|央行购金|黄金|贵金属|储备/.test(t)){
+    return "报告原文主要强调黄金和贵金属的分散配置价值,其逻辑来自央行需求、美元信用分散、地缘风险和实际利率变化。";
+  }
+  if(/oil|crude|energy|middle east|iran|geopolitical|原油|油价|能源|中东|地缘/.test(t)){
+    return "报告原文主要讨论能源价格和地缘风险对通胀、增长和风险资产的影响,并提示短期冲击与中期供需格局需要分开判断。";
+  }
+  if(/emerging|asia|china|japan|europe|equity|earnings|valuation|portfolio|allocation|新兴|亚洲|中国|日本|欧洲|股票|盈利|估值|配置/.test(t)){
+    return "报告原文主要围绕区域市场、企业盈利、估值和资金配置变化展开,强调不同市场之间的机会和风险正在分化。";
+  }
+  return "报告原文主要围绕宏观环境、政策路径、市场波动和资产配置取舍展开,用于记录该机构当期判断,后续可结合行情走势观察其判断是否兑现。";
+}
+function displaySummary(event,row,asset){
+  const raw=event?.cell?.[2]||"";
+  const compact=conciseChineseSummary(raw);
+  if(compact)return compact;
+  return `${row.f}该期对${asset}的观点记录为${stanceText(event.cell)}。${reportMeaningSummary(raw)}`;
+}
+function displayTag(tag){
+  const s=String(tag||"报告");
+  if(["基线","本期","报告"].includes(s))return s;
+  if(/gmo|global-market-outlook|全球市场展望/i.test(s))return "全球市场展望";
+  if(/weekly-market-view|market-watch|金融市场周报/i.test(s))return "金融市场周报";
+  if(/fixed income/i.test(s))return "固定收益观点";
+  if(/multi-asset/i.test(s))return "多资产观点";
+  if(/cioinsights|cio insights/i.test(s))return "投资总监观点";
+  if(/capital market outlook/i.test(s))return "资本市场展望";
+  if(/chart book/i.test(s))return "图表集";
+  return "报告";
 }
 function todayKey(d=new Date()){
   const m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");
   return `${d.getFullYear()}-${m}-${day}`;
 }
 function rowSearchText(row){
-  return [row.f,row.side,...DATA[curView].cols,...row.c.flatMap(cell=>[cell[1],cell[2]])].join(" ").toLowerCase();
+  return [row.f,row.side,...DATA[curView].cols,...row.c.flatMap((cell,ci)=>[displayLabel(cell),displaySummary({cell},row,DATA[curView].cols[ci])])].join(" ").toLowerCase();
 }
 function rowMatches(row){
   if(row.c.every(cell=>cell[0]==="todo"))return false;
@@ -344,7 +574,6 @@ function renderChangeTag(cell){
   let tags="";
   if(change==="up")tags+='<span class="tag up">↑</span>';
   if(change==="down")tags+='<span class="tag dn">↓</span>';
-  if(change==="point")tags+='<span class="tag pt">△点位</span>';
   return tags;
 }
 function ratingStyle(rating){
@@ -364,7 +593,6 @@ function changeText(prevCell,cell){
   const diff=cur-prev;
   if(diff>0)return `评级上调 +${diff}`;
   if(diff<0)return `评级下调 ${diff}`;
-  if(cell?.[3]==="point")return "评级不变,点位修正";
   return "评级不变";
 }
 function changeInfo(prevCell,cell){
@@ -373,7 +601,6 @@ function changeInfo(prevCell,cell){
   if(prev!==undefined&&cur===undefined)return {kind:"down",text:txt};
   if(prev!==undefined&&cur!==undefined&&cur>prev)return {kind:"up",text:txt};
   if(prev!==undefined&&cur!==undefined&&cur<prev)return {kind:"down",text:txt};
-  if(cell?.[3]==="point")return {kind:"point",text:txt};
   return {kind:"flat",text:txt};
 }
 function historyCell(view,firm,side,ci){
@@ -381,9 +608,15 @@ function historyCell(view,firm,side,ci){
   return row?.c?.[ci]||["todo","待补","该期暂无数据"];
 }
 function sourceForCell(cell){
+  if(cell?.[5])return {label:cell[5],url:cell[6]||""};
   const text=String(cell?.[2]||"");
   const hit=SOURCE_LINKS.find(([key])=>text.includes(key));
   return hit?{label:hit[1],url:hit[2]}:null;
+}
+function sourceHtml(source,fallback="暂未附来源链接"){
+  if(!source)return `<span>${esc(fallback)}</span>`;
+  if(source.url)return `<a href="${esc(source.url)}" target="_blank" rel="noopener">${esc(source.label)}</a>`;
+  return `<span>${esc(source.label)}</span>`;
 }
 function hasCurrentPeriod(cell){
   return !!sourceForCell(cell)||["up","down","point"].includes(cell?.[3]);
@@ -392,20 +625,28 @@ function sourceBlock(prevCell,cell,showCurrent){
   const prev=sourceForCell(prevCell),cur=sourceForCell(cell);
   if(!showCurrent){
     return `<div class="sources"><b>观点来源</b>
-      <div>${prev?`基线: <a href="${esc(prev.url)}" target="_blank" rel="noopener">${esc(prev.label)}</a>`:`基线: <span>暂未附来源链接</span>`}</div>
+      <div>基线: ${sourceHtml(prev)}</div>
     </div>`;
   }
   return `<div class="sources"><b>观点来源</b>
-    <div>${cur?`本期: <a href="${esc(cur.url)}" target="_blank" rel="noopener">${esc(cur.label)}</a>`:`本期: <span>暂无公开来源链接</span>`}</div>
-    <div>${prev?`上期: <a href="${esc(prev.url)}" target="_blank" rel="noopener">${esc(prev.label)}</a>`:`上期: <span>基线数据暂未附来源链接</span>`}</div>
+    <div>本期: ${sourceHtml(cur,"暂无公开来源链接")}</div>
+    <div>上期: ${sourceHtml(prev,"基线数据暂未附来源链接")}</div>
   </div>`;
+}
+function sourceBlockFromEvents(events){
+  const rows=events.map((event,i)=>{
+    const source=sourceForCell(event.cell);
+    const prefix=`${i+1}. ${displayTag(event.tag)} ${event.date}`;
+    return `<div>${esc(prefix)}: ${sourceHtml(source)}</div>`;
+  }).join("");
+  return `<div class="sources"><b>观点来源</b>${rows}</div>`;
 }
 function parseNum(v){
   const n=parseFloat(String(v??"").replace(/,/g,"").replace(/[^0-9.-]/g,""));
   return Number.isFinite(n)?n:null;
 }
 function parseRangeOrNumber(text,filter){
-  const cleaned=String(text||"").replace(/,/g,"");
+  const cleaned=String(text||"").replace(/,/g,"").replace(/\d{4}-\d{1,2}-\d{1,2}/g,"");
   const range=cleaned.match(/(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)/);
   if(range){
     const a=parseFloat(range[1]),b=parseFloat(range[2]),avg=(a+b)/2;
@@ -429,9 +670,9 @@ function projectionTarget(asset,symbol,cell){
     const hit=parseRangeOrNumber(text,v=>v>=1000&&v<=10000);
     if(hit)return {value:hit.value,label:`黄金 ${hit.label}`,note:"黄金点位与 XAU/USD 直接比较"};
   }
-  if(symbol==="WTI"){
+  if(symbol==="WTI"||symbol==="WTI/USD"){
     const hit=parseRangeOrNumber(text,v=>v>=20&&v<=200);
-    if(hit)return {value:hit.value,label:`WTI ${hit.label}`,note:"原油点位与 WTI 直接比较"};
+    if(hit)return {value:hit.value,label:`WTI ${hit.label}`,note:"原油点位与 WTI/USD 直接比较"};
   }
   if(symbol==="EUR/USD"){
     const hit=parseRangeOrNumber(text,v=>v>=0.8&&v<=1.6);
@@ -455,20 +696,50 @@ function projectionTarget(asset,symbol,cell){
   }
   return null;
 }
+function tdSpec(symbol,label){return {provider:"td",symbol,label:label||symbol};}
+const SERIES_MAP={
+  "SPY":[tdSpec("SPY")],
+  "FEZ":[tdSpec("FEZ")],
+  "E新兴市场":[tdSpec("E新兴市场")],
+  "MCHI":[tdSpec("MCHI")],
+  "EWJ":[tdSpec("EWJ")],
+  "US10Y":[tdSpec("US10Y")],
+  "EUR/USD":[tdSpec("EUR/USD")],
+  "USD/CNY":[tdSpec("USD/CNY")],
+  "USD/JPY":[tdSpec("USD/JPY")],
+  "WTI":[tdSpec("WTI/USD","WTI/USD")],
+  "WTI/USD":[tdSpec("WTI/USD")],
+  "XAU/USD":[tdSpec("XAU/USD")],
+  "BTC/USD":[tdSpec("BTC/USD")],
+  "SPX":[tdSpec("SPX")],
+  "STOXX600":[tdSpec("STOXX600")],
+  "STOXX50":[tdSpec("STOXX50"),tdSpec("SX5E","SX5E")],
+  "TOPIX":[tdSpec("TOPIX")]
+};
+function normalizeSeriesSpec(item){
+  if(typeof item==="string")return tdSpec(item);
+  return item&&item.symbol?item:tdSpec(String(item||""));
+}
+function seriesCandidatesFor(symbol){
+  return (SERIES_MAP[symbol]||[tdSpec(symbol)]).map(normalizeSeriesSpec);
+}
+function seriesSourceName(spec){
+  return spec.provider==="td"?"Twelve Data":(spec.provider||"行情源");
+}
 function marketInstrument(view,ci,cell){
   const d=DATA[view],asset=d.cols[ci],defaultSymbol=d.syms[ci],text=`${cell?.[1]||""} ${cell?.[2]||""}`.replace(/,/g,"");
   let m=text.match(/(?:标普|S&P\s*500|SPX)\s*([0-9]{4,5})/i);
   if(m){
-    return {symbol:"SPX",candidates:["SPX","GSPC"],assetLabel:"标普500指数",target:{value:parseFloat(m[1]),label:`标普${m[1]}`,note:"按标普500指数口径直接绘制,不做SPY换算"},fallbackCurrent:null};
+    return {symbol:"SPX",candidates:seriesCandidatesFor("SPX"),assetLabel:"标普500指数",target:null,fallbackCurrent:null};
   }
   m=text.match(/STOXX\s*600\s*(?:涨|至|\+)?\s*(\d{3,4})/i);
-  if(m)return {symbol:"STOXX600",candidates:["STOXX600"],assetLabel:"STOXX 600指数",target:{value:parseFloat(m[1]),label:`STOXX600 ${m[1]}`,note:"按STOXX 600指数口径直接绘制"},fallbackCurrent:null};
+  if(m)return {symbol:"STOXX600",candidates:seriesCandidatesFor("STOXX600"),assetLabel:"STOXX 600指数",target:null,fallbackCurrent:null};
   m=text.match(/STOXX\s*50\s*(?:涨|至|\+)?\s*(\d{3,5})/i);
-  if(m)return {symbol:"STOXX50",candidates:["STOXX50"],assetLabel:"Euro STOXX 50指数",target:{value:parseFloat(m[1]),label:`STOXX50 ${m[1]}`,note:"按STOXX 50指数口径直接绘制"},fallbackCurrent:null};
+  if(m)return {symbol:"STOXX50",candidates:seriesCandidatesFor("STOXX50"),assetLabel:"Euro STOXX 50指数",target:null,fallbackCurrent:null};
   m=text.match(/TOPIX\s*(?:涨|至|\+)?\s*(\d{3,5})/i);
-  if(m)return {symbol:"TOPIX",candidates:["TOPIX"],assetLabel:"TOPIX指数",target:{value:parseFloat(m[1]),label:`TOPIX ${m[1]}`,note:"按TOPIX指数口径直接绘制"},fallbackCurrent:null};
-  const direct={symbol:defaultSymbol,candidates:[defaultSymbol],assetLabel:asset,fallbackCurrent:currentPoint(view,ci)};
-  direct.target=projectionTarget(asset,defaultSymbol,cell);
+  if(m)return {symbol:"TOPIX",candidates:seriesCandidatesFor("TOPIX"),assetLabel:"TOPIX指数",target:null,fallbackCurrent:null};
+  const direct={symbol:defaultSymbol,candidates:seriesCandidatesFor(defaultSymbol),assetLabel:asset,fallbackCurrent:currentPoint(view,ci)};
+  direct.target=null;
   return direct;
 }
 function currentPoint(view,ci){
@@ -480,25 +751,54 @@ function chartCache(){
 function saveChartCache(cache){
   try{localStorage.setItem(STORAGE.chart,JSON.stringify(cache));}catch(e){}
 }
-async function fetchSeries(symbol){
-  const cache=chartCache(),key=`${todayKey()}_${symbol}`;
+function chartCacheKey(spec){
+  return `${todayKey()}_${spec.provider}_${spec.symbol}_260`;
+}
+function tdValuesToSeries(values){
+  return Array.isArray(values)?values.map(item=>({date:item.datetime,value:parseFloat(item.close)})).filter(item=>Number.isFinite(item.value)).reverse():[];
+}
+function saveTdSeriesCache(symbol,values){
+  const series=tdValuesToSeries(values);
+  if(!series.length)return;
+  const cache=chartCache(),spec=tdSpec(symbol);
+  cache[chartCacheKey(spec)]=series;
+  saveChartCache(cache);
+}
+async function fetchJson(url,ms=12000){
+  const ctl=typeof AbortController==="function"?new AbortController():null;
+  const timer=ctl?setTimeout(()=>ctl.abort(),ms):null;
+  try{
+    const r=await fetch(url,{cache:"no-store",signal:ctl?ctl.signal:undefined});
+    return await r.json();
+  }finally{
+    if(timer)clearTimeout(timer);
+  }
+}
+async function fetchTdSeries(spec){
+  const cache=chartCache(),key=chartCacheKey(spec);
   if(cache[key])return cache[key];
-  const url=`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=1day&outputsize=45&apikey=${encodeURIComponent(API_KEY)}`;
-  const r=await fetch(url,{cache:"no-store"});
-  const j=await r.json();
-  const values=Array.isArray(j.values)?j.values.map(item=>({date:item.datetime,value:parseFloat(item.close)})).filter(item=>Number.isFinite(item.value)).reverse():[];
+  const url=`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(spec.symbol)}&interval=1day&outputsize=260&apikey=${encodeURIComponent(API_KEY)}`;
+  const j=await fetchJson(url);
+  const values=tdValuesToSeries(j.values);
   if(values.length)cache[key]=values;
   saveChartCache(cache);
   return values;
 }
+async function fetchSeries(spec){
+  const s=normalizeSeriesSpec(spec);
+  if(s.provider==="td")return fetchTdSeries(s);
+  return [];
+}
 async function fetchSeriesAny(candidates){
-  for(const symbol of candidates){
+  const specs=(candidates&&candidates.length?candidates:[]).map(normalizeSeriesSpec);
+  for(const spec of specs){
     try{
-      const series=await fetchSeries(symbol);
-      if(series.length)return {symbol,series};
+      const series=await fetchSeries(spec);
+      if(series.length)return {symbol:spec.label||spec.symbol,source:seriesSourceName(spec),series};
     }catch(e){}
   }
-  return {symbol:candidates[0],series:[]};
+  const first=specs[0]||tdSpec("");
+  return {symbol:first.label||first.symbol,source:seriesSourceName(first),series:[]};
 }
 function fallbackSeries(current){
   const base=Number.isFinite(current)?current:100;
@@ -514,7 +814,173 @@ function sparkPath(points,w,h,pad,min,max){
     return `${i?"L":"M"}${x.toFixed(1)} ${y.toFixed(1)}`;
   }).join(" ");
 }
-function renderChartSvg(instr,series,current,sourceLabel){
+function dateMs(s){
+  const text=String(s||"");
+  let normalized="";
+  if(/^\d{4}-\d{2}-\d{2}$/.test(text))normalized=text;
+  else{
+    const month=text.match(/^(\d{4})-(\d{2})$/);
+    const quarter=text.match(/^(\d{4})-Q([1-4])$/i);
+    if(month)normalized=`${month[1]}-${month[2]}-01`;
+    if(quarter){
+      const m=String((parseInt(quarter[2],10)-1)*3+1).padStart(2,"0");
+      normalized=`${quarter[1]}-${m}-01`;
+    }
+  }
+  if(!normalized)return null;
+  const t=Date.parse(`${normalized}T00:00:00Z`);
+  return Number.isFinite(t)?t:null;
+}
+function nearestPointIndex(points,date){
+  const target=dateMs(date);
+  if(target===null)return -1;
+  let best=-1,bestGap=Infinity;
+  points.forEach((pt,i)=>{
+    const t=dateMs(pt.date);
+    if(t===null)return;
+    const gap=Math.abs(t-target);
+    if(gap<bestGap){bestGap=gap;best=i;}
+  });
+  return best;
+}
+const EXTRA_OPINION_EVENTS={};
+function opinionKey(view,firm,side,asset){
+  return [view,firm,side,asset].join("||");
+}
+function addOpinionEvent(view,firm,side,asset,date,cell,tag="报告"){
+  if(autoEventUnsafe(view,firm,side,asset,cell))return;
+  const key=opinionKey(view,firm,side,asset);
+  if(!EXTRA_OPINION_EVENTS[key])EXTRA_OPINION_EVENTS[key]=[];
+  EXTRA_OPINION_EVENTS[key].push({date,tag,cell});
+}
+function makeOpinionEvent(date,tag,cell){
+  return {date,tag,cell,view:cell?.[1]||"",rating:cell?.[0]||"",summary:cell?.[2]||"",exact:dateMs(date)!==null};
+}
+function opinionEvents(view,row,ci,cell,prevCell,showCurrent,pubd){
+  const asset=DATA[view].cols[ci],key=opinionKey(view,row.f,row.side,asset),events=[];
+  if(prevCell&&prevCell[0]!=="todo")events.push(makeOpinionEvent(BASE_SNAPSHOT,"基线",prevCell));
+  (EXTRA_OPINION_EVENTS[key]||[]).forEach(event=>events.push(makeOpinionEvent(event.date,event.tag,event.cell)));
+  if(showCurrent)events.push(makeOpinionEvent(pubd,"本期",cell));
+  const seen=new Set();
+  return events.filter(event=>{
+    if(!event.date||!event.cell||event.cell[0]==="todo")return false;
+    const k=[event.date,event.cell[0],event.cell[1],event.cell[2]].join("||");
+    if(seen.has(k))return false;
+    seen.add(k);
+    return true;
+  }).sort((a,b)=>{
+    const at=dateMs(a.date),bt=dateMs(b.date);
+    if(at!==null&&bt!==null)return at-bt;
+    if(at!==null)return -1;
+    if(bt!==null)return 1;
+    return String(a.date).localeCompare(String(b.date));
+  });
+}
+// 真实多期样板:渣打 中国市场 中间期(GMO 05-22 下调至核心),形成 高配→核心↓→超配↑ 三点演变
+addOpinionEvent("eq","渣打","buy","中国市场","2026-05-22",["neutral","亚除日转核心","渣打《全球市场展望》(2026-05-22): 将亚洲除日本(含中国)由超配下调至核心/中性, 从年初强势中获利再平衡。","down"],"GMO");
+function chartMarks(events){
+  return events.filter(event=>event.exact).map((event,i)=>({
+    date:event.date,
+    tag:displayTag(event.tag),
+    view:displayLabel(event.cell),
+    rating:event.rating,
+    n:i+1
+  }));
+}
+function ratingDirection(rating){
+  if(["high","mhigh"].includes(rating))return 1;
+  if(["low","mlow"].includes(rating))return -1;
+  return 0;
+}
+function assetMarketSign(asset){
+  return ["10年美债","人民币","日元"].includes(asset)?-1:1;
+}
+function firstPointOnOrAfter(points,date){
+  const target=dateMs(date);
+  if(target===null)return null;
+  for(const pt of points){
+    const t=dateMs(pt.date);
+    if(t!==null&&t>=target)return pt;
+  }
+  return null;
+}
+function lastPointOnOrBefore(points,date){
+  const target=dateMs(date);
+  if(target===null)return null;
+  for(let i=points.length-1;i>=0;i--){
+    const t=dateMs(points[i].date);
+    if(t!==null&&t<=target)return points[i];
+  }
+  return null;
+}
+function nextOpinionChangeDate(events,index){
+  const current=events[index],rating=current.cell?.[0],label=displayLabel(current.cell);
+  for(let i=index+1;i<events.length;i++){
+    const event=events[i];
+    if(!event.exact)continue;
+    if(event.cell?.[0]!==rating||displayLabel(event.cell)!==label)return event.date;
+  }
+  return null;
+}
+function moveText(asset,start,end,rawReturn){
+  if(asset==="10年美债"){
+    const bp=Math.round((end.value-start.value)*100);
+    return `${bp>=0?"+":""}${bp}bp`;
+  }
+  return `${rawReturn>=0?"+":""}${(rawReturn*100).toFixed(1)}%`;
+}
+function successOutcomes(events,series,asset){
+  if(!series.length)return [];
+  const exact=events.filter(event=>event.exact).sort((a,b)=>(dateMs(a.date)||0)-(dateMs(b.date)||0));
+  const sign=assetMarketSign(asset);
+  return exact.map((event,i)=>{
+    const dir=ratingDirection(event.rating);
+    if(!dir)return {event,status:"skip",result:"不计入",reason:"中性/无预测没有二元盈亏方向"};
+    const start=firstPointOnOrAfter(series,event.date);
+    if(!start)return {event,status:"skip",result:"缺行情",reason:"起点不在当前真实行情区间内"};
+    const endDate=nextOpinionChangeDate(exact,i);
+    const end=endDate?lastPointOnOrBefore(series,endDate):series[series.length-1];
+    if(!end||dateMs(end.date)<=dateMs(start.date))return {event,status:"skip",result:"缺行情",reason:"评估窗口太短或终点行情缺失"};
+    const rawReturn=(end.value-start.value)/start.value;
+    const score=rawReturn*sign*dir;
+    const status=score>0?"ok":(score<0?"bad":"skip");
+    return {
+      event,status,
+      result:status==="ok"?"盈利":(status==="bad"?"亏损":"持平"),
+      start,end,endDate:endDate||end.date,
+      move:moveText(asset,start,end,rawReturn),
+      reason:endDate?`至观点变化 ${endDate}`:"至最新行情"
+    };
+  });
+}
+function renderSuccessRate(events,series,asset,sourceLabel){
+  const el=document.getElementById("successRateBox");
+  if(!el)return;
+  if(!series.length){
+    el.innerHTML=`<div class="successhead"><b>Success Rate 成功率</b><span>等待真实行情</span></div><div class="successnote">暂无可用真实日线,不使用 demo 模拟线计算成功率。</div>`;
+    return;
+  }
+  const outcomes=successOutcomes(events,series,asset);
+  const counted=outcomes.filter(o=>o.status==="ok"||o.status==="bad");
+  const ok=counted.filter(o=>o.status==="ok").length,bad=counted.filter(o=>o.status==="bad").length;
+  const rate=counted.length?`${Math.round(ok/counted.length*100)}%`:"--";
+  const rows=outcomes.map(o=>{
+    const cls=o.status==="ok"?"resultok":(o.status==="bad"?"resultbad":"resultskip");
+    const window=o.start?`${esc(o.start.date)} → ${esc(o.end?.date||"")}`:"--";
+    return `<tr><td>${esc(o.event.date)}</td><td>${esc(displayLabel(o.event.cell))}</td><td>${window}</td><td>${esc(o.move||"--")}</td><td class="${cls}">${esc(o.result)}</td></tr>`;
+  }).join("");
+  el.innerHTML=`
+    <div class="successhead"><b>Success Rate 成功率</b><span>来源 ${esc(sourceLabel||"真实行情")}</span></div>
+    <div class="successgrid">
+      <div class="successmetric"><div class="k">成功率</div><div class="v">${esc(rate)}</div></div>
+      <div class="successmetric ok"><div class="k">盈利</div><div class="v">${esc(ok)}</div></div>
+      <div class="successmetric bad"><div class="k">亏损</div><div class="v">${esc(bad)}</div></div>
+      <div class="successmetric"><div class="k">可评估</div><div class="v">${esc(counted.length)}</div></div>
+    </div>
+    <div class="successnote">统计明确多/空观点;窗口为发表日至下一次评级/观点文字变化,若尚未变化则到最新行情。中性/无预测不计入。</div>
+    <table class="tracktable successrows"><tr><th>发表</th><th>观点</th><th>评估窗口</th><th>标的变动</th><th>结果</th></tr>${rows}</table>`;
+}
+function renderChartSvg(instr,series,current,sourceLabel,marks=[]){
   const {symbol,target,assetLabel}=instr;
   const demoMode=!series.length;
   const demoBase=Number.isFinite(current)?current:(target?target.value:100);
@@ -528,12 +994,29 @@ function renderChartSvg(instr,series,current,sourceLabel){
   const targetY=target? h-pad-((target.value-min)/(max-min||1))*(h-pad*2):null;
   const currentLabel=Number.isFinite(current)?current.toLocaleString(undefined,{maximumFractionDigits:2}):"--";
   const targetLine=target?`<line x1="${pad}" y1="${targetY.toFixed(1)}" x2="${w-pad}" y2="${targetY.toFixed(1)}" stroke="#b45309" stroke-width="2" stroke-dasharray="6 5"/><text x="${w-pad}" y="${Math.max(14,targetY-6).toFixed(1)}" text-anchor="end" fill="#92400e" font-size="11">${esc(target.label)}</text>`:"";
+  const placedMarks=demoMode?[]:marks.map((mark,mi)=>{
+    const idx=nearestPointIndex(points,mark.date);
+    if(idx<0)return null;
+    const pt=points[idx];
+    const x=pad+(points.length===1?0:idx*(w-pad*2)/(points.length-1));
+    const y=h-pad-((pt.value-min)/(max-min||1))*(h-pad*2);
+    const tx=Math.min(w-pad-34,Math.max(pad+34,x));
+    const ty=[33,47,61][mi%3];
+    return {mark,pt,x,y,tx,ty};
+  }).filter(Boolean);
+  const markSvg=placedMarks.map(item=>`
+      <line x1="${item.x.toFixed(1)}" y1="${pad}" x2="${item.x.toFixed(1)}" y2="${h-pad}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3 4"/>
+      <circle cx="${item.x.toFixed(1)}" cy="${item.y.toFixed(1)}" r="6.2" fill="#ffffff" stroke="#1f3f5b" stroke-width="2"/>
+      <text x="${item.x.toFixed(1)}" y="${(item.y+3.4).toFixed(1)}" text-anchor="middle" fill="#1f3f5b" font-size="8" font-weight="700">${esc(item.mark.n)}</text>
+      <text x="${item.tx.toFixed(1)}" y="${item.ty}" text-anchor="middle" fill="#334155" font-size="10">#${esc(item.mark.n)} ${esc(item.mark.date)}</text>`).join("");
+  const markList=marks.length?`<div class="chartmarks"><b>观点节点</b>${marks.map(mark=>`<div><span>#${esc(mark.n)} ${esc(mark.tag)} ${esc(mark.date)}</span>${esc(mark.view)}${mark.rating?` · ${esc(RL[mark.rating]||mark.rating)}`:""}</div>`).join("")}</div>`:"";
   return `
     <div class="chartmeta">
       <span>行情标的 <b>${esc(symbol)}</b></span>
       <span>口径 <b>${esc(assetLabel)}</b></span>
+      <span>来源 <b>${demoMode?"Demo":esc(instr.source||"Twelve Data")}</b></span>
       <span>当前 <b>${esc(currentLabel)}</b></span>
-      ${target?`<span>展望线 <b>${esc(target.value.toLocaleString(undefined,{maximumFractionDigits:2}))}</b></span>`:`<span>暂无可解析展望点位</span>`}
+      <span>观点节点 <b>${esc(marks.length)}</b></span>
     </div>
     <svg class="chartsvg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(symbol)} 走势图">
       <rect x="0" y="0" width="${w}" height="${h}" fill="#ffffff"/>
@@ -542,25 +1025,30 @@ function renderChartSvg(instr,series,current,sourceLabel){
       <line x1="${pad}" y1="${pad+(h-pad*2)/2}" x2="${w-pad}" y2="${pad+(h-pad*2)/2}" stroke="#eef2f7"/>
       ${targetLine}
       <path d="${path}" fill="none" stroke="#1f3f5b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      ${markSvg}
       <circle cx="${w-pad}" cy="${(h-pad-((last.value-min)/(max-min||1))*(h-pad*2)).toFixed(1)}" r="4" fill="#1f3f5b"/>
       <text x="${pad}" y="${h-8}" fill="#6b7280" font-size="10">${esc(first.date||"")}</text>
       <text x="${w-pad}" y="${h-8}" text-anchor="end" fill="#6b7280" font-size="10">${esc(last.date||sourceLabel||"")}</text>
       <text x="${pad}" y="18" fill="#6b7280" font-size="10">${max.toLocaleString(undefined,{maximumFractionDigits:2})}</text>
       <text x="${pad}" y="${h-pad-4}" fill="#6b7280" font-size="10">${min.toLocaleString(undefined,{maximumFractionDigits:2})}</text>
     </svg>
-    <div class="chartnote">${demoMode?`Demo模拟走势: 暂未取到 ${esc(symbol)} 的真实日线,此曲线仅用于演示弹窗形态。`:(target?esc(target.note):"该观点没有可稳定解析的点位预测,因此只展示近期行情走势。")}${demoMode&&target?` 展望线仍按${esc(assetLabel)}口径展示,未做跨标的换算。`:""}</div>`;
+    ${markList}
+    <div class="chartnote">${demoMode?`Demo模拟走势: 暂未取到 ${esc(symbol)} 的真实日线,此曲线仅用于演示弹窗形态。`:"仅展示近期真实行情走势;圆点为该机构历次观点发表节点。"}</div>`;
 }
-async function loadTrackChart(view,ci,cell){
+async function loadTrackChart(view,ci,cell,marks=[],events=[]){
   const d=DATA[view],el=document.getElementById("trackChart");
   if(!el)return;
   const instr=marketInstrument(view,ci,cell);
   try{
     const found=await fetchSeriesAny(instr.candidates);
     instr.symbol=found.symbol;
+    instr.source=found.source;
     const current=found.series.length?found.series[found.series.length-1].value:instr.fallbackCurrent;
-    el.innerHTML=renderChartSvg(instr,found.series,current,d.refLabel);
+    el.innerHTML=renderChartSvg(instr,found.series,current,d.refLabel,marks);
+    renderSuccessRate(events,found.series,d.cols[ci],found.source);
   }catch(e){
-    el.innerHTML=renderChartSvg(instr,[],instr.fallbackCurrent,d.refLabel);
+    el.innerHTML=renderChartSvg(instr,[],instr.fallbackCurrent,d.refLabel,marks);
+    renderSuccessRate(events,[],d.cols[ci],"");
   }
 }
 function updateStats(){
@@ -579,7 +1067,13 @@ function render(){
   d.cols.forEach(c=>h+=`<th>${esc(c)}</th>`);h+='</tr></thead><tbody>';
   if(d.ref){
     h+=`<tr class="reflevel"><td>${esc(d.refLabel)}</td>`;
-    d.ref.forEach((v,ci)=>h+=`<td id="ref_${curView}_${ci}"><span class="tick">${esc(d.syms[ci])}</span><br>${esc(v)}</td>`);
+    d.ref.forEach((v,ci)=>h+=`<td id="ref_${curView}_${ci}"><span class="tick">${esc(d.syms[ci])}</span><br><b>${esc(v)}</b></td>`);
+    h+='</tr>';
+    h+=`<tr class="statrow"><td>MTD 月初至今</td>`;
+    MKT.mtd[curView].forEach(s=>h+=`<td>${colNum(s)}</td>`);
+    h+='</tr>';
+    h+=`<tr class="statrow"><td>YTD 年初至今</td>`;
+    MKT.ytd[curView].forEach(s=>h+=`<td>${colNum(s)}</td>`);
     h+='</tr>';
   }
   d.rows.forEach((row,ri)=>{
@@ -589,9 +1083,12 @@ function render(){
     const m=M[row.f]||[row.f.slice(0,2),"#374151"];
     h+=`<tr><td class="firmcell"><span class="mono" style="background:${esc(m[1])}">${esc(m[0])}</span>${esc(row.f)}${badge}</td>`;
     row.c.forEach((cell,ci)=>{
-      const cls=cell[0],label=esc(cell[1])+renderChangeTag(cell);
-      if(cls==="na"||cls==="todo")h+=`<td class="cell ${esc(cls)}">${label}</td>`;
-      else h+=`<td class="cell ${esc(cls)}" title="${esc(cell[2])}" onclick="openTrack(${ri},${ci})">${label}</td>`;
+      const cls=cell[0],label=esc(displayLabel(cell))+renderChangeTag(cell);
+      const title=displaySummary({cell},row,d.cols[ci]);
+      const pub=cell[4]?`<div class="pub">发表 ${esc(pubText(row.f,cell))}</div>`:"";
+      if(cls==="todo")h+=`<td class="cell ${esc(cls)}">${label}</td>`;
+      else if(cls==="na")h+=`<td class="cell ${esc(cls)}" title="${esc(title)}">${label}${pub}</td>`;
+      else h+=`<td class="cell ${esc(cls)}" title="${esc(title)}" onclick="openTrack(${ri},${ci})">${label}<div class="pub">发表 ${esc(pubText(row.f,cell))}</div></td>`;
     });
     h+='</tr>';
   });
@@ -614,30 +1111,36 @@ function openTrack(ri,ci){
   const showCurrent=hasCurrentPeriod(cell);
   const displayCell=showCurrent?cell:prevCell;
   const prevStyle=ratingStyle(prevCell[0]),curStyle=ratingStyle(displayCell[0]);
-  const info=showCurrent?changeInfo(prevCell,cell):{kind:"flat",text:"无变化"};
   const instr=marketInstrument(curView,ci,displayCell);
-  const periodText=showCurrent?`${BASE_SNAPSHOT} → ${SNAP}`:`${BASE_SNAPSHOT}`;
-  const levels=showCurrent?`
-        <span class="lvl" style="background:${prevStyle.bg};color:${prevStyle.color}">${esc(RL[prevCell[0]])}</span>
+  const pubd=showCurrent?pubText(row.f,cell):BASE_SNAPSHOT;
+  const events=opinionEvents(curView,row,ci,cell,prevCell,showCurrent,pubd);
+  const firstEvent=events[0]||makeOpinionEvent(BASE_SNAPSHOT,"基线",prevCell);
+  const lastEvent=events[events.length-1]||firstEvent;
+  const periodText=events.length>1?`${firstEvent.date} → ${lastEvent.date}`:`${firstEvent.date}`;
+  const marks=chartMarks(events);                       // 走势图保留全部历史标记
+  const recent=events.slice(-2);                         // 顶部时间线只展示最近两期
+  const aEv=recent.length>1?recent[0]:(recent[0]||firstEvent);
+  const bEv=recent[recent.length-1]||firstEvent;
+  const aStyle=ratingStyle(aEv.cell[0]),bStyle=ratingStyle(bEv.cell[0]);
+  const info=recent.length>1?changeInfo(aEv.cell,bEv.cell):{kind:"flat",text:"首期观点"};
+  const levels=recent.length>1?`
+        <span class="lvl" style="background:${aStyle.bg};color:${aStyle.color}">${esc(RL[aEv.cell[0]])}</span>
         <span>→</span>
-        <span class="lvl" style="background:${curStyle.bg};color:${curStyle.color}">${esc(RL[displayCell[0]])}</span>`:
-        `<span class="lvl" style="background:${prevStyle.bg};color:${prevStyle.color}">${esc(RL[prevCell[0]])}</span>`;
-  const timeline=showCurrent?`
-    <div class="tl ${esc(info.kind)}">
-      <div class="tlnode"><span class="ratebig" style="background:${prevStyle.bg};color:${prevStyle.color}">${esc(RL[prevCell[0]])}</span>
-      <div class="tldot" style="background:${prevStyle.bg}"></div><div class="tllab">${esc(BASE_SNAPSHOT.slice(0,7))}<br>${esc(prevCell[1])}</div></div>
-      <div class="tlconn"></div>
-      <div class="tlnode"><span class="ratebig" style="background:${curStyle.bg};color:${curStyle.color}">${esc(RL[displayCell[0]])}</span>
-      <div class="tldot" style="background:${curStyle.bg}"></div><div class="tllab">${esc(SNAP.slice(0,7))}<br>${esc(displayCell[1])}${renderChangeTag(displayCell)}</div></div>
-    </div>`:
-    `<div class="tl single flat">
-      <div class="tlnode"><span class="ratebig" style="background:${prevStyle.bg};color:${prevStyle.color}">${esc(RL[prevCell[0]])}</span>
-      <div class="tldot" style="background:${prevStyle.bg}"></div><div class="tllab">${esc(BASE_SNAPSHOT.slice(0,7))}<br>${esc(prevCell[1])}</div></div>
-    </div>`;
-  const currentRow=showCurrent?`<tr><td>${esc(SNAP)}</td><td>${esc(displayCell[1])}${renderChangeTag(displayCell)}</td><td>${esc(displayCell[2])}</td></tr>`:"";
+        <span class="lvl" style="background:${bStyle.bg};color:${bStyle.color}">${esc(RL[bEv.cell[0]])}</span>`:
+        `<span class="lvl" style="background:${bStyle.bg};color:${bStyle.color}">${esc(RL[bEv.cell[0]])}</span>`;
+  const timeline=`<div class="tl ${esc(info.kind)} ${recent.length<2?"single":""}">`+
+    recent.map((ev,i)=>{
+      const st=ratingStyle(ev.cell[0]);
+      return (i?'<div class="tlconn"></div>':'')+
+        `<div class="tlnode"><span class="ratebig" style="background:${st.bg};color:${st.color}">${esc(RL[ev.cell[0]])}</span>`+
+        `<div class="tldot" style="background:${st.bg}"></div>`+
+        `<div class="tllab">${esc(ev.date)}<br>${esc(displayLabel(ev.cell))}${renderChangeTag(ev.cell)}</div></div>`;
+    }).join("")+
+    `</div>`;
+  const eventRows=events.map(event=>`<tr><td>${esc(event.date)}</td><td>${esc(displayLabel(event.cell))}${renderChangeTag(event.cell)}</td><td>${esc(displaySummary(event,row,asset))}</td></tr>`).join("");
   document.getElementById("modal").innerHTML=`
     <h3><span class="mono" style="background:${esc(m[1])}">${esc(m[0])}</span>${esc(row.f)} ${sideTxt}</h3>
-    <div class="msub">资产:${esc(asset)} · ${esc(periodText)}</div>
+    <div class="msub">资产:${esc(asset)} · 发表日期 <b>${esc(pubd)}</b> · 期间 ${esc(periodText)}</div>
     <div class="changehero ${esc(info.kind)}">
       <div><div class="k">评级变化</div><div class="v">${esc(info.text)}</div></div>
       <div class="levels">
@@ -645,19 +1148,22 @@ function openTrack(ri,ci){
       </div>
     </div>
     ${timeline}
+    <div class="successcard" id="successRateBox">
+      <div class="successhead"><b>Success Rate 成功率</b><span>等待真实行情</span></div>
+      <div class="successnote">正在用真实行情计算观点发表后的盈利/亏损结果。</div>
+    </div>
     <div class="chartcard">
       <div class="charthead"><b>行情走势 · ${esc(instr.symbol)}</b><span>${esc(instr.assetLabel||asset)}</span></div>
       <div class="chartbody" id="trackChart"><div class="loading">正在加载走势图…</div></div>
     </div>
     <table class="tracktable">
-      <tr><th>期</th><th>观点</th><th>原文/摘要</th></tr>
-      <tr><td>${esc(BASE_SNAPSHOT)}</td><td>${esc(prevCell[1])}</td><td>${esc(prevCell[2])}</td></tr>
-      ${currentRow}
+      <tr><th>期</th><th>观点</th><th>中文摘要</th></tr>
+      ${eventRows}
     </table>
-    ${sourceBlock(prevCell,cell,showCurrent)}
+    ${sourceBlockFromEvents(events)}
     <button class="closebtn" onclick="closeTrack()">关闭</button>`;
   document.getElementById("overlay").classList.add("show");
-  loadTrackChart(curView,ci,displayCell);
+  loadTrackChart(curView,ci,displayCell,marks,events);
 }
 function closeTrack(){document.getElementById("overlay").classList.remove("show");}
 document.getElementById("overlay").onclick=e=>{if(e.target.id==="overlay")closeTrack();};
@@ -673,9 +1179,10 @@ document.querySelectorAll(".filter").forEach(b=>b.onclick=()=>{
 document.getElementById("searchin").addEventListener("input",e=>{curQuery=e.target.value;render();});
 
 document.getElementById("note").innerHTML=
-  '说明 · 格内为浓缩观点,完整观点见点击后的 track 面板。色阶由后台评级驱动,对外不显示 -2~+2 分数。'+
+  '说明 · 格内为浓缩观点 + <b>发表日期</b>(报告期,非采集日期),完整观点与演变见点击后的 track 面板;有精确日期的已录入观点会逐次标在行情线上。色阶由后台评级驱动,对外不显示 -2~+2 分数。'+
   '买/卖按出观点的部门划分;旗舰大行买、卖两行并列。'+
-  '行情行按本地日期每日最多自动联网一次;当天再次打开优先使用本地缓存。';
+  '行情行显示上一交易日点位与 <b>MTD/YTD</b>(月初至今/年初至今涨跌;美债为 bp),按本地日期每日最多自动联网一次,当天再开用本地缓存。'+
+  '注:发表日期目前为报告期(月级,部分标“待核”),精确到日需以原始报告为准——你上传报告后我可逐家校准。';
 
 /* ===== 每日行情更新:Twelve Data ===== */
 const FDEC={eq:[2,2,2,2,2],ficc:[null,4,4,2,2,1,0]}; // null=百分比;index6=整数千分位
@@ -727,8 +1234,7 @@ function cacheTimeLabel(cache){
 }
 async function tdQuote(syms){
   const url="https://api.twelvedata.com/quote?symbol="+encodeURIComponent(syms.join(","))+"&apikey="+encodeURIComponent(API_KEY);
-  const r=await fetch(url,{cache:"no-store"});
-  const j=await r.json();
+  const j=await fetchJson(url);
   if(j&&j.symbol&&j.close!==undefined)return {[j.symbol]:j};
   return j;
 }
@@ -744,7 +1250,7 @@ async function fetchQuotes({force=false}={}){
   const groups=[
     {view:"eq",syms:DATA.eq.syms},
     {view:"ficc",syms:["EUR/USD","USD/CNY","USD/JPY","XAU/USD"]},
-    {view:"ficc",syms:["WTI"]},
+    {view:"ficc",syms:["WTI/USD"]},
     {view:"ficc",syms:["BTC/USD"]},
     {view:"ficc",syms:["US10Y"]}
   ];
@@ -780,21 +1286,74 @@ async function fetchQuotes({force=false}={}){
     btn.disabled=false;
   }
 }
+/* ===== 行情行 MTD / YTD(time_series 计算) ===== */
+async function tdSeriesBatch(syms){
+  const url=`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(syms.join(","))}&interval=1day&outputsize=260&apikey=${encodeURIComponent(API_KEY)}`;
+  const j=await fetchJson(url,15000);
+  if(j&&j.values)return {[(j.meta&&j.meta.symbol)||syms[0]]:j};
+  return j;
+}
+function computeRefStats(view,ci,values){
+  if(!values||!values.length)return null;
+  const latest=values[0],level=parseFloat(latest.close),asof=latest.datetime;
+  if(!isFinite(level)||!asof)return null;
+  const yr=asof.slice(0,4),ym=asof.slice(0,7);
+  let pm=null,py=null;
+  for(const v of values){
+    if(pm===null&&v.datetime<ym+"-01")pm=parseFloat(v.close);
+    if(py===null&&v.datetime<yr+"-01-01"){py=parseFloat(v.close);break;}
+  }
+  const isYield=(view==="ficc"&&ci===0);
+  const f=(cur,base)=>{
+    if(base==null||!isFinite(base))return "—";
+    if(isYield){const bp=Math.round((cur-base)*100);return (bp>=0?"+":"")+bp+"bp";}
+    const p=(cur/base-1)*100;return (p>=0?"+":"")+p.toFixed(1)+"%";
+  };
+  return {mtd:f(level,pm),ytd:f(level,py)};
+}
+function loadStats(){try{const r=JSON.parse(localStorage.getItem(STATS_STORE)||"null");return r&&r.dateKey===todayKey()?r:null;}catch(e){return null;}}
+function applyStats(s){if(!s)return;["eq","ficc"].forEach(v=>{if(s.mtd&&s.mtd[v])MKT.mtd[v]=s.mtd[v].slice();if(s.ytd&&s.ytd[v])MKT.ytd[v]=s.ytd[v].slice();});}
+async function fetchRefStats({force=false}={}){
+  const cached=loadStats();
+  if(!force&&cached){applyStats(cached);render();return;}
+  const groups=[
+    {view:"eq",syms:DATA.eq.syms},
+    {view:"ficc",syms:["EUR/USD","USD/CNY","USD/JPY","XAU/USD"]},
+    {view:"ficc",syms:["WTI/USD"]},
+    {view:"ficc",syms:["BTC/USD"]},
+    {view:"ficc",syms:["US10Y"]}
+  ];
+  for(const g of groups){
+    let res;try{res=await tdSeriesBatch(g.syms);}catch(e){res={};}
+    for(const s of g.syms){
+      const ci=DATA[g.view].syms.indexOf(s),item=res?res[s]:null;
+      const vals=item&&Array.isArray(item.values)?item.values:null;
+      if(vals)saveTdSeriesCache(s,vals);
+      const st=vals?computeRefStats(g.view,ci,vals):null;
+      if(st){MKT.mtd[g.view][ci]=st.mtd;MKT.ytd[g.view][ci]=st.ytd;}
+    }
+  }
+  try{localStorage.setItem(STATS_STORE,JSON.stringify({dateKey:todayKey(),mtd:MKT.mtd,ytd:MKT.ytd}));}catch(e){}
+  render();
+}
 function initMarket(){
   const cache=loadQuoteCache();
   if(cache){latestMarketCache=cache;applyQuoteCache(cache);}
+  applyStats(loadStats());
   render();
   if(isFreshCache(cache)){
     setFreshCacheMessage(cache);
   }else{
     fetchQuotes({force:false});
   }
+  fetchRefStats({force:false});
 }
 document.getElementById("refreshbtn").onclick=()=>{
-  fetchQuotes({force:true});
+  fetchQuotes({force:true}).then(()=>fetchRefStats({force:true}));
 };
 
 initMarket();
 </script>
+<script src="观点事件_20260602.js"></script>
 </body>
 </html>
